@@ -1,0 +1,86 @@
+# golangci-lint configuration for redivisor.
+# Targets golangci-lint v1.61+.
+
+run:
+  timeout: 5m
+  tests: true
+
+output:
+  formats:
+    - format: colored-line-number
+  sort-results: true
+
+linters:
+  disable-all: true
+  enable:
+    - errcheck      # unchecked errors
+    - gosec         # security issues
+    - govet         # standard vet checks
+    - ineffassign   # unused assignments
+    - staticcheck   # comprehensive static analysis
+    - unused        # unused declarations
+    - gofmt         # formatting
+    - goimports     # import grouping
+    - misspell      # common misspellings
+    - revive        # style + lint
+    - bodyclose     # http.Response.Body always closed
+    - rowserrcheck  # sql.Rows.Err checked
+    - sqlclosecheck # sql.Rows/Stmt closed
+    - copyloopvar   # Go 1.22+ loop variable capture
+    - errorlint     # %w / errors.Is / errors.As correctness
+    - exhaustive    # exhaustive switch on enums
+    - gocritic      # style + perf hints
+    - prealloc      # slice preallocation
+    - unconvert     # unnecessary conversions
+    - whitespace    # superfluous whitespace
+    - nolintlint    # validate //nolint directives
+
+linters-settings:
+  errcheck:
+    check-type-assertions: true
+    check-blank: true
+  govet:
+    enable-all: true
+    disable:
+      - fieldalignment  # noisy; revisit if memory pressure shows
+  staticcheck:
+    checks:
+      - all
+      - "-ST1000"  # at least one file in a package should have a package comment — we satisfy this in our own style
+  revive:
+    rules:
+      - name: exported
+        disabled: false
+      - name: var-naming
+      - name: package-comments
+      - name: error-return
+      - name: error-strings
+      - name: error-naming
+      - name: if-return
+      - name: increment-decrement
+      - name: range
+      - name: receiver-naming
+      - name: redefines-builtin-id
+      - name: superfluous-else
+      - name: unexported-return
+      - name: unreachable-code
+      - name: unused-parameter
+      - name: var-declaration
+  misspell:
+    locale: US
+  exhaustive:
+    default-signifies-exhaustive: true
+  gosec:
+    excludes:
+      - G104  # duplicate of errcheck
+
+issues:
+  exclude-rules:
+    - path: _test\.go
+      linters:
+        - errcheck
+        - gosec
+        - revive
+        - errorlint
+  max-issues-per-linter: 0
+  max-same-issues: 0

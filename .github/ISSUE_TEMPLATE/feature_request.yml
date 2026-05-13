@@ -1,0 +1,54 @@
+name: Feature request
+description: Propose a new feature or an enhancement.
+title: "[feature] "
+labels: ["type:feature", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. Larger proposals (new external APIs,
+        breaking changes, security-impacting features) may be asked to go
+        through an RFC under `docs/rfcs/` — open the issue first and we'll
+        let you know.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What problem does this feature solve? Who feels it?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe what you would like to see. UX sketches, API shapes, and CLI examples are very welcome.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Suggested milestone
+      options:
+        - "M1 (Foundation)"
+        - "M2 (Automation & Storage)"
+        - "M3 (HA Topologies)"
+        - "M4 (Multi-tenancy & Polish)"
+        - "Post-1.0"
+        - "Not sure"
+      default: 5
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Pre-submission checklist
+      options:
+        - label: I searched existing issues and discussions for similar proposals.
+          required: true

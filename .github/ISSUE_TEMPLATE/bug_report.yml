@@ -1,0 +1,81 @@
+name: Bug report
+description: Report a defect you can reproduce.
+title: "[bug] "
+labels: ["type:bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a bug. Please fill out as much of
+        the form as you can — even partial information helps.
+
+        **Security issues do not belong here.** See SECURITY.md for the
+        private reporting procedure.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: One or two sentences describing the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps. Include any redivisor commands, config snippets, or screenshots.
+      placeholder: |
+        1. Start redivisor with `redivisor serve --config ./redivisor.yaml`
+        2. Register an instance with topology=standalone
+        3. Click "Run backup"
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include error messages and the relevant log excerpt. Redact secrets.
+    validations:
+      required: true
+
+  - type: input
+    id: redivisor-version
+    attributes:
+      label: Redivisor version
+      description: Output of `redivisor version`.
+      placeholder: "v0.1.0 (commit abc1234, ...)"
+    validations:
+      required: true
+
+  - type: input
+    id: redis-version
+    attributes:
+      label: Redis version & topology
+      placeholder: "Redis 7.2, Standalone / Sentinel / Cluster"
+    validations:
+      required: true
+
+  - type: input
+    id: platform
+    attributes:
+      label: OS / deployment
+      placeholder: "Ubuntu 24.04, Docker, Helm chart, ..."
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Pre-submission checklist
+      options:
+        - label: I searched existing issues and discussions.
+          required: true
+        - label: I am not reporting a security issue (those go through SECURITY.md).
+          required: true
