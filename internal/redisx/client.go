@@ -38,14 +38,24 @@ func init() {
 var ErrTopologyNotSupported = errors.New("redisx: topology not supported in this build")
 
 // Client is the topology-agnostic interface every implementation
-// satisfies. The surface intentionally stays tiny so the M1 milestone
-// can ship without speculative API.
+// satisfies. The surface stays tight on purpose — every method here is
+// either visible in the dashboard or used by the backup engine.
 type Client interface {
 	// Ping checks the connection. Returns the server reply ("PONG").
 	Ping(ctx context.Context) (string, error)
 	// Info returns the parsed INFO output. Passing no sections requests
 	// the default ("all") section; otherwise sections are passed verbatim.
 	Info(ctx context.Context, sections ...string) (map[string]string, error)
+	// ConfigGet returns Redis CONFIG GET parameter values. The
+	// argument is forwarded verbatim, so callers can pass globs like
+	// "save".
+	ConfigGet(ctx context.Context, param string) (map[string]string, error)
+	// BgSave triggers an asynchronous RDB snapshot. Returns the server
+	// status string (typically "Background saving started").
+	BgSave(ctx context.Context) (string, error)
+	// LastSave reports the timestamp of the last successful save. The
+	// backup engine polls this value to know when BGSAVE has finished.
+	LastSave(ctx context.Context) (time.Time, error)
 	// Close releases the underlying connections.
 	Close() error
 }
@@ -126,6 +136,28 @@ func (c *standaloneClient) Info(ctx context.Context, sections ...string) (map[st
 		return nil, err
 	}
 	return parseInfo(res), nil
+}
+
+func (c *standaloneClient) ConfigGet(ctx context.Context, param string) (map[string]string, error) {
+	pairs, err := c.rdb.ConfigGet(ctx, param).Result()
+	if err != nil {
+		return nil, err
+	}
+	// go-redis already returns CONFIG GET as a map[string]string, so
+	// this method exists mostly to satisfy the topology-agnostic Client.
+	return pairs, nil
+}
+
+func (c *standaloneClient) BgSave(ctx context.Context) (string, error) {
+	return c.rdb.BgSave(ctx).Result()
+}
+
+func (c *standaloneClient) LastSave(ctx context.Context) (time.Time, error) {
+	secs, err := c.rdb.LastSave(ctx).Result()
+	if err != nil {
+		return time.Time{}, err
+	}
+	return time.Unix(secs, 0), nil
 }
 
 func (c *standaloneClient) Close() error { return c.rdb.Close() }
