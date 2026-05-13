@@ -1,10 +1,32 @@
 package cli
 
 import (
+	"fmt"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/lee101570/redivisor/internal/store"
 )
+
+func latestVersion(t *testing.T) int {
+	t.Helper()
+	var n int
+	_ = fs.WalkDir(store.MigrationsFS(), ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if strings.HasSuffix(path, ".up.sql") {
+			n++
+		}
+		return nil
+	})
+	if n == 0 {
+		t.Fatal("no migrations found")
+	}
+	return n
+}
 
 func TestMigrateStatusEmptyDatabase(t *testing.T) {
 	t.Parallel()
@@ -23,13 +45,16 @@ func TestMigrateUpThenStatus(t *testing.T) {
 	t.Parallel()
 
 	dsn := filepath.Join(t.TempDir(), "metadata.db")
+	want := latestVersion(t)
+	wantSummary := fmt.Sprintf("migrated 0 → %d", want)
+	wantVersion := fmt.Sprintf("version %d", want)
 
 	up, _, err := executeCLI(t, "migrate", "up", "--dsn", dsn)
 	if err != nil {
 		t.Fatalf("migrate up: %v", err)
 	}
-	if !strings.Contains(up, "migrated 0 → 1") {
-		t.Errorf("expected 'migrated 0 → 1', got %q", up)
+	if !strings.Contains(up, wantSummary) {
+		t.Errorf("expected %q, got %q", wantSummary, up)
 	}
 
 	// Second invocation is a no-op.
@@ -37,16 +62,16 @@ func TestMigrateUpThenStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("migrate up (no-op): %v", err)
 	}
-	if !strings.Contains(upAgain, "already at version 1") {
-		t.Errorf("expected idempotent message, got %q", upAgain)
+	if !strings.Contains(upAgain, "already at "+wantVersion) {
+		t.Errorf("expected idempotent message at %q, got %q", wantVersion, upAgain)
 	}
 
 	st, _, err := executeCLI(t, "migrate", "status", "--dsn", dsn)
 	if err != nil {
 		t.Fatalf("migrate status: %v", err)
 	}
-	if !strings.Contains(st, "version 1") {
-		t.Errorf("expected 'version 1', got %q", st)
+	if !strings.Contains(st, wantVersion) {
+		t.Errorf("expected %q, got %q", wantVersion, st)
 	}
 }
 
@@ -66,7 +91,8 @@ func TestMigrateDownRequiresYes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("migrate down --yes: %v", err)
 	}
-	if !strings.Contains(out, "rolled back from version 1 to 0") {
-		t.Errorf("unexpected down output: %q", out)
+	wantDown := fmt.Sprintf("rolled back from version %d to 0", latestVersion(t))
+	if !strings.Contains(out, wantDown) {
+		t.Errorf("expected %q, got %q", wantDown, out)
 	}
 }

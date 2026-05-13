@@ -2,9 +2,36 @@ package store
 
 import (
 	"context"
+	"io/fs"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+// latestMigrationVersion counts the embedded *.up.sql files and returns
+// the highest version number. Tests use it so adding a new migration
+// does not require touching them.
+func latestMigrationVersion(t *testing.T) uint {
+	t.Helper()
+	var n uint
+	err := fs.WalkDir(MigrationsFS(), ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".up.sql") {
+			return nil
+		}
+		n++
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk migrations: %v", err)
+	}
+	if n == 0 {
+		t.Fatal("no migrations found")
+	}
+	return n
+}
 
 func openTestStore(t *testing.T) *Store {
 	t.Helper()
@@ -53,12 +80,13 @@ func TestMigrationsUpStatusDown(t *testing.T) {
 		t.Fatalf("Up: %v", err)
 	}
 
+	wantVersion := latestMigrationVersion(t)
 	st, err = s.Status(ctx)
 	if err != nil {
 		t.Fatalf("Status (post-up): %v", err)
 	}
-	if st.Version != 1 || st.Dirty {
-		t.Fatalf("expected version 1 clean, got %+v", st)
+	if st.Version != wantVersion || st.Dirty {
+		t.Fatalf("expected version %d clean, got %+v", wantVersion, st)
 	}
 
 	// Up again — idempotent.
