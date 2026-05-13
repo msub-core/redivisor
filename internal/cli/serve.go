@@ -1,33 +1,125 @@
 package cli
 
 import (
-	"errors"
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/lee101570/redivisor/internal/api"
+	"github.com/lee101570/redivisor/internal/obs"
+	"github.com/lee101570/redivisor/internal/server"
 )
 
-// ErrNotImplemented is returned by command stubs whose backing functionality
-// has not landed yet. The error is intentionally typed so future tests can
-// assert against it.
-var ErrNotImplemented = errors.New("not implemented yet — tracked in M1")
+// serveOptions captures the flags `redivisor serve` accepts.
+type serveOptions struct {
+	instanceOptions // dataDir, dsn, masterKeyEnv, masterKeyFile
+
+	addr            string
+	logLevel        string
+	logFormat       string
+	shutdownTimeout time.Duration
+}
 
 func newServeCommand() *cobra.Command {
+	o := &serveOptions{}
+
 	cmd := &cobra.Command{
 		Use:   "serve",
-		Short: "Run the redivisor HTTP server (placeholder until M1 wiring lands).",
-		Long: "Starts the redivisor HTTP server, which exposes the dashboard, REST API, " +
-			"and WebSocket endpoints. This command is a stub during early M1 development.",
+		Short: "Run the redivisor HTTP server.",
+		Long: "Starts the redivisor HTTP server. The server exposes liveness/readiness " +
+			"probes and the JSON API the dashboard talks to. M1 wires up /healthz, /readyz, " +
+			"and /api/v1/version; the inventory and backup REST endpoints follow shortly.",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cmd.SilenceUsage = true
-			return ErrNotImplemented
+			return runServe(cmd, o)
 		},
 	}
 
-	// Flags are declared early so the contract is visible in help output even
-	// while the implementation is incomplete.
-	cmd.Flags().String("addr", ":8080", "Address to listen on (host:port).")
-	cmd.Flags().String("config", "", "Path to redivisor config file.")
-	cmd.Flags().String("data-dir", "/var/lib/redivisor", "Directory for the metadata database and local state.")
+	cmd.Flags().StringVar(&o.addr, "addr", ":8080", "Address to listen on (host:port).")
+	cmd.Flags().StringVar(&o.dataDir, "data-dir", "/var/lib/redivisor",
+		"Directory holding the redivisor metadata database.")
+	cmd.Flags().StringVar(&o.dsn, "dsn", "",
+		"Override the metadata DSN. When set, --data-dir is ignored.")
+	cmd.Flags().StringVar(&o.masterKeyEnv, "master-key-env", defaultMasterKeyEnv,
+		"Environment variable holding the base64-encoded 32-byte master key.")
+	cmd.Flags().StringVar(&o.masterKeyFile, "master-key-file", "",
+		"Path to a file with the base64-encoded 32-byte master key. Overrides --master-key-env when set.")
+	cmd.Flags().StringVar(&o.logLevel, "log-level", "info",
+		"Log level: trace, debug, info, warn, error.")
+	cmd.Flags().StringVar(&o.logFormat, "log-format", "json",
+		"Log format: json (production) or console (development).")
+	cmd.Flags().DurationVar(&o.shutdownTimeout, "shutdown-timeout", 15*time.Second,
+		"Maximum time to wait for in-flight requests during graceful shutdown.")
 
 	return cmd
+}
+
+func runServe(cmd *cobra.Command, o *serveOptions) error {
+	cmd.SilenceUsage = true
+
+	// SIGINT/SIGTERM → cancellation. signal.NotifyContext re-establishes
+	// the default handlers after one signal, so a second Ctrl-C still
+	// kills the process if shutdown hangs.
+	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	logger := obs.New(obs.Config{
+		Level:  o.logLevel,
+		Format: obs.Format(o.logFormat),
+		Out:    cmd.ErrOrStderr(),
+	})
+
+	// Bring the metadata DB up. The cipher is loaded too, but kept
+	// for later wiring — once the REST API for inventory lands it
+	// will travel through the request scope.
+	openCtx, openCancel := context.WithTimeout(ctx, 30*time.Second)
+	repo, store, err := openInventory(openCtx, &o.instanceOptions)
+	openCancel()
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	_ = repo // wired up in HTTP-R2
+
+	logger.Info().
+		Str("dsn", dsnSummary(o)).
+		Str("driver", string(store.Driver())).
+		Msg("metadata store ready")
+
+	// Build the HTTP layer.
+	health := api.NewHealthHandler()
+	health.AddChecker("metadata", store)
+	router := api.NewRouter(api.RouterConfig{
+		Logger: logger,
+		Health: health,
+	})
+
+	srv := server.New(server.Config{
+		Addr:            o.addr,
+		Handler:         router,
+		Logger:          logger,
+		ShutdownTimeout: o.shutdownTimeout,
+		ReadyHook:       func() { health.SetReady(true) },
+	})
+
+	if err := srv.Run(ctx); err != nil {
+		return fmt.Errorf("serve: %w", err)
+	}
+	logger.Info().Msg("shutdown complete")
+	return nil
+}
+
+// dsnSummary returns a brief description of which metadata source is
+// being used. Helpful in logs without exposing full paths from the
+// caller's environment.
+func dsnSummary(o *serveOptions) string {
+	if o.dsn != "" {
+		return o.dsn
+	}
+	return o.dataDir + "/metadata.db"
 }

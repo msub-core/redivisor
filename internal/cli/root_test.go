@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"strings"
 	"testing"
 )
@@ -67,11 +66,15 @@ func TestVersionJSONOutput(t *testing.T) {
 	}
 }
 
-func TestServeStubReturnsNotImplemented(t *testing.T) {
-	t.Parallel()
-
-	_, _, err := executeCLI(t, "serve")
-	if !errors.Is(err, ErrNotImplemented) {
-		t.Fatalf("expected ErrNotImplemented, got %v", err)
+// TestServeRejectsMissingMasterKey ensures the serve command fails fast
+// when no master key source is configured — rather than starting and
+// only crashing on the first encrypt/decrypt. Functional happy-path
+// tests live in serve_test.go (server_test.go covers lifecycle bits).
+func TestServeRejectsMissingMasterKey(t *testing.T) {
+	// t.Setenv cannot coexist with t.Parallel.
+	t.Setenv("REDIVISOR_MISSING_TEST_KEY", "")
+	_, _, err := executeCLI(t, "serve", "--dsn", ":memory:", "--master-key-env", "REDIVISOR_MISSING_TEST_KEY")
+	if err == nil {
+		t.Fatal("expected error when no master key is configured")
 	}
 }
