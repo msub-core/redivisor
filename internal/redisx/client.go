@@ -20,6 +20,19 @@ import (
 	"github.com/lee101570/redivisor/internal/inventory"
 )
 
+// silentRedisLogger satisfies go-redis's logger interface (a single
+// Printf(ctx, format, args...) method) while emitting nothing. We swap
+// in our own quiet logger at package init so the default — which dumps
+// pool diagnostics straight to stderr — doesn't pollute CLI output.
+// Structured logging will replace this once the obs package lands.
+type silentRedisLogger struct{}
+
+func (silentRedisLogger) Printf(_ context.Context, _ string, _ ...any) {}
+
+func init() {
+	goredis.SetLogger(silentRedisLogger{})
+}
+
 // ErrTopologyNotSupported is returned when callers try to connect to a
 // topology whose redisx implementation has not landed yet.
 var ErrTopologyNotSupported = errors.New("redisx: topology not supported in this build")
