@@ -37,6 +37,7 @@ func NewRootCommand() *cobra.Command {
 		newVersionCommand(),
 		newServeCommand(),
 		newMigrateCommand(),
+		newInstanceCommand(),
 	)
 
 	return root
