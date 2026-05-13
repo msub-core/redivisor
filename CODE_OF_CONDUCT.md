@@ -10,7 +10,7 @@ without modification.
 
 Concerns about conduct in this project's spaces (issues, pull requests,
 discussions, chat) can be reported privately to the maintainers via GitHub's
-private contact options, or by email to `conduct@redivisor.dev` once the
+private contact options, or by email to `redivisor@msub.kr` once the
 project domain is finalized.
 
 All reports are reviewed by the maintainers and kept confidential. Reporters
