@@ -1,0 +1,138 @@
+// Package redisx is the topology-aware Redis client wrapper redivisor
+// uses everywhere it needs to talk to Redis.
+//
+// The wrapper exists so the rest of the codebase can stay agnostic of
+// whether an instance is Standalone, Sentinel, or Cluster — all three
+// satisfy the same small Client interface. M1 ships the Standalone
+// implementation; Sentinel and Cluster return ErrTopologyNotSupported
+// until M3 wires them up.
+package redisx
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	goredis "github.com/redis/go-redis/v9"
+
+	"github.com/lee101570/redivisor/internal/inventory"
+)
+
+// ErrTopologyNotSupported is returned when callers try to connect to a
+// topology whose redisx implementation has not landed yet.
+var ErrTopologyNotSupported = errors.New("redisx: topology not supported in this build")
+
+// Client is the topology-agnostic interface every implementation
+// satisfies. The surface intentionally stays tiny so the M1 milestone
+// can ship without speculative API.
+type Client interface {
+	// Ping checks the connection. Returns the server reply ("PONG").
+	Ping(ctx context.Context) (string, error)
+	// Info returns the parsed INFO output. Passing no sections requests
+	// the default ("all") section; otherwise sections are passed verbatim.
+	Info(ctx context.Context, sections ...string) (map[string]string, error)
+	// Close releases the underlying connections.
+	Close() error
+}
+
+// DialOptions tunes the connection. Zero values mean "use a sensible default".
+type DialOptions struct {
+	// DialTimeout caps how long a single TCP/TLS handshake may take.
+	DialTimeout time.Duration
+	// ReadTimeout caps how long a single read on a connection may take.
+	ReadTimeout time.Duration
+	// WriteTimeout caps how long a single write on a connection may take.
+	WriteTimeout time.Duration
+	// PoolSize is the maximum number of socket connections. 0 → go-redis default.
+	PoolSize int
+}
+
+func (o DialOptions) defaulted() DialOptions {
+	if o.DialTimeout == 0 {
+		o.DialTimeout = 5 * time.Second
+	}
+	if o.ReadTimeout == 0 {
+		o.ReadTimeout = 3 * time.Second
+	}
+	if o.WriteTimeout == 0 {
+		o.WriteTimeout = 3 * time.Second
+	}
+	return o
+}
+
+// Connect dials the instance described by inst using the supplied creds.
+// The returned Client is topology-specific; callers should always
+// invoke Close on it.
+func Connect(_ context.Context, inst inventory.Instance, creds inventory.Credentials, opts DialOptions) (Client, error) {
+	opts = opts.defaulted()
+	switch inst.Topology {
+	case inventory.TopologyStandalone:
+		cfg, ok := inst.Config.(inventory.StandaloneConfig)
+		if !ok {
+			return nil, fmt.Errorf("redisx: standalone instance has %T config", inst.Config)
+		}
+		return newStandalone(cfg, creds, opts), nil
+
+	case inventory.TopologySentinel, inventory.TopologyCluster:
+		return nil, fmt.Errorf("%w: %s", ErrTopologyNotSupported, inst.Topology)
+
+	default:
+		return nil, fmt.Errorf("redisx: unknown topology %q", inst.Topology)
+	}
+}
+
+// standaloneClient wraps a single-node *goredis.Client.
+type standaloneClient struct {
+	rdb *goredis.Client
+}
+
+func newStandalone(cfg inventory.StandaloneConfig, creds inventory.Credentials, opts DialOptions) *standaloneClient {
+	return &standaloneClient{
+		rdb: goredis.NewClient(&goredis.Options{
+			Addr:         cfg.Addr,
+			DB:           cfg.DB,
+			Username:     creds.Username,
+			Password:     creds.Password,
+			DialTimeout:  opts.DialTimeout,
+			ReadTimeout:  opts.ReadTimeout,
+			WriteTimeout: opts.WriteTimeout,
+			PoolSize:     opts.PoolSize,
+		}),
+	}
+}
+
+func (c *standaloneClient) Ping(ctx context.Context) (string, error) {
+	return c.rdb.Ping(ctx).Result()
+}
+
+func (c *standaloneClient) Info(ctx context.Context, sections ...string) (map[string]string, error) {
+	res, err := c.rdb.Info(ctx, sections...).Result()
+	if err != nil {
+		return nil, err
+	}
+	return parseInfo(res), nil
+}
+
+func (c *standaloneClient) Close() error { return c.rdb.Close() }
+
+// parseInfo turns the colon-separated INFO format into a flat map.
+// Section headers (lines starting with "# ") and blank lines are
+// dropped; duplicate keys keep the later value, which matches the
+// behaviour of redis-cli.
+func parseInfo(raw string) map[string]string {
+	out := make(map[string]string, 64)
+	for _, line := range strings.Split(raw, "\n") {
+		line = strings.TrimRight(line, "\r")
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		idx := strings.Index(line, ":")
+		if idx <= 0 {
+			continue
+		}
+		out[line[:idx]] = line[idx+1:]
+	}
+	return out
+}
