@@ -1,0 +1,38 @@
+work/
+CLAUDE.md
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+/bin/
+/dist/
+/build/
+/.coverage/
+coverage.out
+coverage.html
+
+# Node / web
+node_modules/
+web/dist/
+web/.vite/
+web/coverage/
+.pnpm-store/
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Local config
+.env
+.env.local
+*.local
+/data/
+/var/
