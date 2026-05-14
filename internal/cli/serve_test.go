@@ -65,6 +65,7 @@ func TestServeHealthVersionAndShutdown(t *testing.T) {
 		"--addr", addr,
 		"--dsn", dsn,
 		"--master-key-env", "REDIVISOR_SERVE_TEST_KEY",
+		"--backup-dir", filepath.Join(t.TempDir(), "backups"),
 		"--log-level", "error",
 		"--shutdown-timeout", "2s",
 	})

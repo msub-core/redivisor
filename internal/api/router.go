@@ -9,12 +9,13 @@ import (
 )
 
 // RouterConfig wires the router's collaborators. As new handlers land
-// (backups, auth) they get fields here so the router stays declarative.
+// they get fields here so the router stays declarative.
 type RouterConfig struct {
 	Logger    zerolog.Logger
 	Health    *HealthHandler
 	Auth      AuthConfig
 	Instances *InstancesHandler
+	Backups   *BackupsHandler
 }
 
 // NewRouter returns the redivisor HTTP router.
@@ -40,6 +41,13 @@ func NewRouter(cfg RouterConfig) *chi.Mux {
 		r.Get("/version", VersionHandler)
 		if cfg.Instances != nil {
 			r.Mount("/instances", cfg.Instances.Routes())
+		}
+		if cfg.Backups != nil {
+			// Creating a backup is scoped under its parent instance so
+			// the path mirrors the resource hierarchy...
+			r.Post("/instances/{id}/backups", cfg.Backups.CreateForInstance)
+			// ...while listing and lookup live at the top level.
+			r.Mount("/backups", cfg.Backups.Routes())
 		}
 	})
 

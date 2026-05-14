@@ -11,8 +11,10 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/lee101570/redivisor/internal/api"
+	"github.com/lee101570/redivisor/internal/backup"
 	"github.com/lee101570/redivisor/internal/obs"
 	"github.com/lee101570/redivisor/internal/server"
+	"github.com/lee101570/redivisor/internal/storage"
 )
 
 // serveOptions captures the flags `redivisor serve` accepts.
@@ -21,6 +23,7 @@ type serveOptions struct {
 
 	addr            string
 	apiTokenEnv     string
+	backupDir       string
 	logLevel        string
 	logFormat       string
 	shutdownTimeout time.Duration
@@ -48,6 +51,8 @@ func newServeCommand() *cobra.Command {
 	cmd.Flags().StringVar(&o.apiTokenEnv, "api-token-env", defaultAPITokenEnv,
 		"Environment variable holding the API bearer token. When the variable is "+
 			"unset or empty, the API only accepts loopback clients.")
+	cmd.Flags().StringVar(&o.backupDir, "backup-dir", defaultBackupBaseDir,
+		"Base directory for local backup artifacts.")
 	cmd.Flags().StringVar(&o.dataDir, "data-dir", "/var/lib/redivisor",
 		"Directory holding the redivisor metadata database.")
 	cmd.Flags().StringVar(&o.dsn, "dsn", "",
@@ -109,6 +114,24 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 		logger.Info().Msg("API token configured — bearer auth enforced")
 	}
 
+	// Backup wiring: local storage adapter + run repository + engine.
+	localStorage, err := storage.NewLocal(storage.LocalConfig{
+		BaseDir:      o.backupDir,
+		FsyncOnWrite: true,
+	})
+	if err != nil {
+		return fmt.Errorf("serve: local storage: %w", err)
+	}
+	backupRuns := backup.NewRepository(store.DB())
+	backupEngine, err := backup.NewEngine(backup.EngineConfig{
+		Inventory: repo,
+		Runs:      backupRuns,
+		Storage:   localStorage,
+	})
+	if err != nil {
+		return fmt.Errorf("serve: backup engine: %w", err)
+	}
+
 	// Build the HTTP layer.
 	health := api.NewHealthHandler()
 	health.AddChecker("metadata", store)
@@ -117,6 +140,7 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 		Health:    health,
 		Auth:      api.AuthConfig{Token: apiToken},
 		Instances: api.NewInstancesHandler(repo, nil),
+		Backups:   api.NewBackupsHandler(backupRuns, backupEngine),
 	})
 
 	srv := server.New(server.Config{
