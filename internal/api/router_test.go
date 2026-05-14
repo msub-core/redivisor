@@ -102,8 +102,13 @@ func TestVersionHandler(t *testing.T) {
 	h := newTestRouter()
 	r := NewRouter(RouterConfig{Logger: zerolog.Nop(), Health: h})
 
+	// /api/v1/version sits behind the auth middleware. With no token
+	// configured, loopback clients are allowed — set RemoteAddr so the
+	// httptest default (192.0.2.1) doesn't trip the loopback guard.
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/version", nil)
+	req.RemoteAddr = "127.0.0.1:5555"
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/version", nil))
+	r.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)

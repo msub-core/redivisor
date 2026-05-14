@@ -20,10 +20,14 @@ type serveOptions struct {
 	instanceOptions // dataDir, dsn, masterKeyEnv, masterKeyFile
 
 	addr            string
+	apiTokenEnv     string
 	logLevel        string
 	logFormat       string
 	shutdownTimeout time.Duration
 }
+
+// defaultAPITokenEnv is the conventional env var for the API bearer token.
+const defaultAPITokenEnv = "REDIVISOR_API_TOKEN"
 
 func newServeCommand() *cobra.Command {
 	o := &serveOptions{}
@@ -41,6 +45,9 @@ func newServeCommand() *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&o.addr, "addr", ":8080", "Address to listen on (host:port).")
+	cmd.Flags().StringVar(&o.apiTokenEnv, "api-token-env", defaultAPITokenEnv,
+		"Environment variable holding the API bearer token. When the variable is "+
+			"unset or empty, the API only accepts loopback clients.")
 	cmd.Flags().StringVar(&o.dataDir, "data-dir", "/var/lib/redivisor",
 		"Directory holding the redivisor metadata database.")
 	cmd.Flags().StringVar(&o.dsn, "dsn", "",
@@ -84,19 +91,32 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 		return err
 	}
 	defer store.Close()
-	_ = repo // wired up in HTTP-R2
 
 	logger.Info().
 		Str("dsn", dsnSummary(o)).
 		Str("driver", string(store.Driver())).
 		Msg("metadata store ready")
 
+	// Resolve the API token. An empty value puts the API into
+	// loopback-only mode; we log which mode is active so operators are
+	// never surprised by a 403.
+	apiToken := os.Getenv(o.apiTokenEnv)
+	if apiToken == "" {
+		logger.Warn().
+			Str("env", o.apiTokenEnv).
+			Msg("API token not set — API is restricted to loopback clients")
+	} else {
+		logger.Info().Msg("API token configured — bearer auth enforced")
+	}
+
 	// Build the HTTP layer.
 	health := api.NewHealthHandler()
 	health.AddChecker("metadata", store)
 	router := api.NewRouter(api.RouterConfig{
-		Logger: logger,
-		Health: health,
+		Logger:    logger,
+		Health:    health,
+		Auth:      api.AuthConfig{Token: apiToken},
+		Instances: api.NewInstancesHandler(repo, nil),
 	})
 
 	srv := server.New(server.Config{
