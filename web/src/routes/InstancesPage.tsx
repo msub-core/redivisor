@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
-import { CreateInstanceDialog } from '@/components/CreateInstanceDialog';
+import { CreateInstanceDialog } from '@/components/features/CreateInstanceDialog';
 import { api, type ApiError, type Instance } from '@/lib/api';
 
 export function InstancesPage() {

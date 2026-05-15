@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 
-import { AppShell } from '@/components/AppShell';
+import { AppShell } from '@/components/layout/AppShell';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { BackupDetailPage } from '@/routes/BackupDetailPage';
 import { BackupsPage } from '@/routes/BackupsPage';

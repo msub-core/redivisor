@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useParams } from 'react-router-dom';
 
-import { BackupStatusChip } from '@/components/BackupStatusChip';
+import { BackupStatusChip } from '@/components/features/BackupStatusChip';
 import { api, type ApiError, type BackupArtifact, type BackupRun, type Instance } from '@/lib/api';
 import { formatBytes, formatDuration } from '@/lib/format';
 

@@ -1,9 +1,9 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { Modal } from '@/components/ui/Modal';
 import { api, ApiError, type CreateInstanceRequest, type Instance } from '@/lib/api';
-import { Modal } from '@/components/Modal';
 
 interface Props {
   open: boolean;
@@ -103,9 +103,7 @@ export function CreateInstanceDialog({ open, onClose, onCreated }: Props) {
 
   return (
     <Modal open={open} onClose={close} title={t('instances.create.title')}>
-      <p className="mb-4 text-sm text-[var(--color-muted-fg)]">
-        {t('instances.create.subtitle')}
-      </p>
+      <p className="mb-4 text-sm text-[var(--color-muted-fg)]">{t('instances.create.subtitle')}</p>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Field
@@ -205,9 +203,7 @@ export function CreateInstanceDialog({ open, onClose, onCreated }: Props) {
             disabled={mutation.isPending}
             className="rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)] transition-opacity enabled:hover:opacity-90 disabled:opacity-50"
           >
-            {mutation.isPending
-              ? t('instances.create.submitting')
-              : t('instances.create.submit')}
+            {mutation.isPending ? t('instances.create.submitting') : t('instances.create.submit')}
           </button>
         </div>
       </form>

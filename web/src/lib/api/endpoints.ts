@@ -1,0 +1,59 @@
+import { apiFetch } from './client';
+import type {
+  BackupRun,
+  BackupRunResult,
+  CompleteSetupRequest,
+  CreateInstanceRequest,
+  CurrentUser,
+  Instance,
+  LoginRequest,
+  PingResult,
+  SetupStatus,
+  VersionInfo,
+} from './types';
+
+export const api = {
+  version: () => apiFetch<VersionInfo>('/api/v1/version'),
+
+  setup: {
+    status: () => apiFetch<SetupStatus>('/api/v1/setup/status'),
+    complete: (body: CompleteSetupRequest) =>
+      apiFetch<{ user_id: string }>('/api/v1/setup', { method: 'POST', body }),
+  },
+
+  auth: {
+    me: () => apiFetch<CurrentUser>('/api/v1/auth/me'),
+    login: (body: LoginRequest) =>
+      apiFetch<CurrentUser>('/api/v1/auth/login', { method: 'POST', body }),
+    logout: () => apiFetch<void>('/api/v1/auth/logout', { method: 'POST' }),
+  },
+
+  instances: {
+    list: () => apiFetch<Instance[]>('/api/v1/instances'),
+    get: (id: string) => apiFetch<Instance>(`/api/v1/instances/${encodeURIComponent(id)}`),
+    create: (body: CreateInstanceRequest) =>
+      apiFetch<Instance>('/api/v1/instances', { method: 'POST', body }),
+    remove: (id: string) =>
+      apiFetch<void>(`/api/v1/instances/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    ping: (id: string) =>
+      apiFetch<PingResult>(`/api/v1/instances/${encodeURIComponent(id)}/ping`, {
+        method: 'POST',
+      }),
+  },
+
+  backups: {
+    list: (params?: { instance?: string; limit?: number }) => {
+      const qs = new URLSearchParams();
+      if (params?.instance) qs.set('instance', params.instance);
+      if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+      const suffix = qs.toString() ? `?${qs.toString()}` : '';
+      return apiFetch<BackupRun[]>(`/api/v1/backups${suffix}`);
+    },
+    get: (id: string) => apiFetch<BackupRun>(`/api/v1/backups/${encodeURIComponent(id)}`),
+    runForInstance: (instanceID: string, body?: { triggered_by?: string }) =>
+      apiFetch<BackupRunResult>(
+        `/api/v1/instances/${encodeURIComponent(instanceID)}/backups`,
+        body ? { method: 'POST', body } : { method: 'POST' },
+      ),
+  },
+};

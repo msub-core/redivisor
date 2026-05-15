@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { BackupStatusChip } from '@/components/BackupStatusChip';
+import { BackupStatusChip } from '@/components/features/BackupStatusChip';
 import { api, type ApiError, type BackupRun, type Instance } from '@/lib/api';
 import { formatBytes, formatDuration } from '@/lib/format';
 

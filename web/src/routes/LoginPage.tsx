@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
-import { LocaleSwitcher } from '@/components/LocaleSwitcher';
+import { LocaleSwitcher } from '@/components/features/LocaleSwitcher';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 

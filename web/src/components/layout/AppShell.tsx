@@ -1,7 +1,7 @@
-import { NavLink, Outlet } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { NavLink, Outlet } from 'react-router-dom';
 
-import { LocaleSwitcher } from '@/components/LocaleSwitcher';
+import { LocaleSwitcher } from '@/components/features/LocaleSwitcher';
 import { useAuth } from '@/lib/auth';
 
 // AppShell is the persistent chrome: a left sidebar with navigation,
@@ -46,7 +46,7 @@ function UserMenu({ name, onLogout }: { name: string; onLogout: () => void }) {
   return (
     <div className="flex items-center gap-3 text-sm">
       <div className="flex flex-col items-end leading-tight">
-        <span className="text-[10px] uppercase tracking-wider text-[var(--color-muted-fg)]">
+        <span className="text-[10px] tracking-wider text-[var(--color-muted-fg)] uppercase">
           {t('user.menu.signed_in_as')}
         </span>
         <span className="text-[var(--color-app-fg)]">{name}</span>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
-import { TimezonePicker } from '@/components/TimezonePicker';
+import { TimezonePicker } from '@/components/features/TimezonePicker';
 import { api, ApiError, type CompleteSetupRequest } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { type Locale, SUPPORTED_LOCALES } from '@/lib/i18n';

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { SUPPORTED_LOCALES, type Locale } from '@/lib/i18n';
+import { type Locale, SUPPORTED_LOCALES } from '@/lib/i18n';
 
 export function LocaleSwitcher() {
   const { t, i18n } = useTranslation();

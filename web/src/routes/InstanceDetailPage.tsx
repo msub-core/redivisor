@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 
-import { DeleteInstanceDialog } from '@/components/DeleteInstanceDialog';
+import { DeleteInstanceDialog } from '@/components/features/DeleteInstanceDialog';
 import { api, ApiError, type BackupRunResult, type Instance, type PingResult } from '@/lib/api';
 import { formatBytes } from '@/lib/format';
 

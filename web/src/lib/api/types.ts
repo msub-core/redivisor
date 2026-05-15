@@ -1,0 +1,118 @@
+// Domain types matching the Go backend DTOs. Manually kept in sync —
+// no codegen. When the backend changes a payload shape, update this
+// file in the same PR.
+
+export interface VersionInfo {
+  version: string;
+  commit: string;
+  build_date: string;
+  go_version: string;
+  os: string;
+  arch: string;
+}
+
+// --- Setup / auth ----------------------------------------------------
+
+export interface SetupStatus {
+  completed: boolean;
+  /**
+   * Whether the caller must provide the setup token to complete the
+   * wizard. The backend returns false when the request originates from
+   * a loopback address — operators running redivisor locally don't
+   * need to copy the token out of the server log.
+   */
+  token_required: boolean;
+}
+
+export interface CompleteSetupRequest {
+  /** Optional when `SetupStatus.token_required` is false. */
+  token?: string;
+  email: string;
+  display_name: string;
+  password: string;
+  locale?: string;
+  timezone?: string;
+}
+
+export interface CurrentUser {
+  id: string;
+  email: string;
+  display_name: string;
+  role: 'viewer' | 'operator' | 'admin';
+  locale?: string;
+  timezone?: string;
+  last_login_at?: string;
+  created_at: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+// --- Instances -------------------------------------------------------
+
+export type Topology = 'standalone' | 'sentinel' | 'cluster';
+
+export interface Instance {
+  id: string;
+  name: string;
+  topology: Topology;
+  address: string;
+  tags: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateInstanceRequest {
+  name: string;
+  addr: string;
+  db?: number;
+  username?: string;
+  password?: string;
+  tags?: string[];
+}
+
+export interface PingResult {
+  ping: string;
+  info: Record<string, string>;
+}
+
+// --- Backups ---------------------------------------------------------
+
+export type BackupMode = 'rdb' | 'dump';
+export type BackupStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'canceled';
+
+export interface BackupArtifact {
+  id: string;
+  object_key: string;
+  storage_kind: string;
+  size_bytes: number;
+  checksum_algo: string;
+  checksum_hex: string;
+  compression: string;
+  created_at: string;
+}
+
+export interface BackupRun {
+  id: string;
+  instance_id: string;
+  mode: BackupMode;
+  status: BackupStatus;
+  bytes_total: number;
+  artifacts_count: number;
+  started_at?: string;
+  finished_at?: string;
+  error_message?: string;
+  triggered_by: string;
+  created_at: string;
+  artifacts?: BackupArtifact[];
+}
+
+export interface BackupRunResult {
+  run_id: string;
+  artifact_id: string;
+  object_key: string;
+  size_bytes: number;
+  checksum: string;
+}

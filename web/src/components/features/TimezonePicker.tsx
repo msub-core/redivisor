@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Modal } from './Modal';
+import { Modal } from '@/components/ui/Modal';
 
 type Props = {
   value: string;
@@ -92,9 +92,7 @@ function TimezoneDialog({
 
   const trimmed = query.trim();
   const customValid = trimmed.length > 0 && isValidTimezone(trimmed);
-  const customAlreadyListed = filtered.some(
-    (z) => z.toLowerCase() === trimmed.toLowerCase(),
-  );
+  const customAlreadyListed = filtered.some((z) => z.toLowerCase() === trimmed.toLowerCase());
   const showCustomCta = trimmed.length > 0 && !customAlreadyListed;
 
   return (
@@ -128,7 +126,7 @@ function TimezoneDialog({
           ) : (
             grouped.map(([region, zones]) => (
               <div key={region} className="border-b border-[var(--color-border)] last:border-b-0">
-                <div className="sticky top-0 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-muted-fg)]">
+                <div className="sticky top-0 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold tracking-wide text-[var(--color-muted-fg)] uppercase">
                   {region}
                 </div>
                 <ul>
@@ -152,7 +150,7 @@ function TimezoneDialog({
                               {tz}
                             </span>
                           </span>
-                          <span className="shrink-0 text-xs tabular-nums text-[var(--color-muted-fg)]">
+                          <span className="shrink-0 text-xs text-[var(--color-muted-fg)] tabular-nums">
                             {formatOffset(tz)}
                           </span>
                         </button>
@@ -167,9 +165,7 @@ function TimezoneDialog({
 
         {showCustomCta && (
           <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-app)] p-3 text-sm">
-            <p className="text-[var(--color-muted-fg)]">
-              {t('timezone_picker.custom_hint')}
-            </p>
+            <p className="text-[var(--color-muted-fg)]">{t('timezone_picker.custom_hint')}</p>
             <div className="mt-2 flex items-center justify-between gap-3">
               <code className="truncate text-[var(--color-app-fg)]">{trimmed}</code>
               <button
@@ -178,9 +174,7 @@ function TimezoneDialog({
                 disabled={!customValid}
                 className="shrink-0 rounded-md border border-[var(--color-accent)] bg-transparent px-3 py-1.5 text-xs font-medium text-[var(--color-accent)] transition-colors enabled:hover:bg-[var(--color-accent)]/10 disabled:opacity-50"
               >
-                {customValid
-                  ? t('timezone_picker.use_custom')
-                  : t('timezone_picker.invalid')}
+                {customValid ? t('timezone_picker.use_custom') : t('timezone_picker.invalid')}
               </button>
             </div>
           </div>

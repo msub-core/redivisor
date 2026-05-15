@@ -1,9 +1,9 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { Modal } from '@/components/ui/Modal';
 import { api, ApiError } from '@/lib/api';
-import { Modal } from '@/components/Modal';
 
 interface Props {
   open: boolean;
