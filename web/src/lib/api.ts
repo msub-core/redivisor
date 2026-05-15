@@ -40,19 +40,25 @@ interface Envelope<T> {
   meta?: { request_id?: string };
 }
 
+interface FetchOptions {
+  method?: string;
+  body?: unknown;
+  signal?: AbortSignal;
+}
+
 /** apiFetch wraps fetch with envelope decoding and typed errors. */
-export async function apiFetch<T>(
-  path: string,
-  init?: RequestInit,
-): Promise<T> {
-  const res = await fetch(path, {
-    ...init,
+export async function apiFetch<T>(path: string, opts: FetchOptions = {}): Promise<T> {
+  const init: RequestInit = {
+    method: opts.method ?? 'GET',
+    credentials: 'same-origin',
     headers: {
       Accept: 'application/json',
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(init?.headers ?? {}),
+      ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     },
-  });
+    ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
+    ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
+  };
+  const res = await fetch(path, init);
 
   // 204 No Content carries no envelope.
   if (res.status === 204) {
@@ -73,11 +79,55 @@ export async function apiFetch<T>(
     const err = body.error ?? { code: 'http_error', message: res.statusText };
     throw new ApiError(res.status, err);
   }
-  return (body.data as T);
+  return body.data as T;
+}
+
+// --- Setup / auth types ----------------------------------------------
+
+export interface SetupStatus {
+  completed: boolean;
+}
+
+export interface CompleteSetupRequest {
+  token: string;
+  email: string;
+  display_name: string;
+  password: string;
+  locale?: string;
+  timezone?: string;
+}
+
+export interface CurrentUser {
+  id: string;
+  email: string;
+  display_name: string;
+  role: 'viewer' | 'operator' | 'admin';
+  locale?: string;
+  timezone?: string;
+  last_login_at?: string;
+  created_at: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
 }
 
 // --- Endpoint helpers -------------------------------------------------
 
 export const api = {
   version: () => apiFetch<VersionInfo>('/api/v1/version'),
+
+  setup: {
+    status: () => apiFetch<SetupStatus>('/api/v1/setup/status'),
+    complete: (body: CompleteSetupRequest) =>
+      apiFetch<{ user_id: string }>('/api/v1/setup', { method: 'POST', body }),
+  },
+
+  auth: {
+    me: () => apiFetch<CurrentUser>('/api/v1/auth/me'),
+    login: (body: LoginRequest) =>
+      apiFetch<CurrentUser>('/api/v1/auth/login', { method: 'POST', body }),
+    logout: () => apiFetch<void>('/api/v1/auth/logout', { method: 'POST' }),
+  },
 };

@@ -38,5 +38,86 @@
     "light": "라이트",
     "dark": "다크",
     "system": "시스템"
+  },
+  "common": {
+    "loading": "불러오는 중...",
+    "next": "다음",
+    "back": "이전",
+    "submit": "완료",
+    "save": "저장",
+    "cancel": "취소",
+    "error": "오류"
+  },
+  "login": {
+    "title": "로그인",
+    "subtitle": "Redivisor 관리 콘솔에 로그인하세요.",
+    "email": "이메일",
+    "password": "비밀번호",
+    "submit": "로그인",
+    "submitting": "로그인 중...",
+    "error": {
+      "bad_credentials": "이메일 또는 비밀번호가 올바르지 않습니다.",
+      "network": "서버에 연결할 수 없습니다.",
+      "generic": "로그인에 실패했습니다."
+    }
+  },
+  "user": {
+    "menu": {
+      "signed_in_as": "로그인됨",
+      "logout": "로그아웃"
+    }
+  },
+  "setup": {
+    "title": "Redivisor 초기 설정",
+    "subtitle": "첫 부팅이라면 아래 단계를 따라 관리자 계정과 시스템 설정을 마쳐주세요.",
+    "step": "{{current}}단계 / {{total}}단계",
+    "steps": {
+      "token": "설치 토큰",
+      "preferences": "기본 설정",
+      "master_key": "마스터 키",
+      "account": "관리자 계정"
+    },
+    "token": {
+      "title": "설치 토큰 확인",
+      "body": "서버 콘솔 로그에 출력된 setup token을 그대로 붙여넣어 주세요. 첫 부팅 시 한 번만 발급됩니다.",
+      "label": "Setup token",
+      "placeholder": "예: XeCLrcBrUQ0l-dG-2xTQXhIBYudH4oad",
+      "hint": "토큰을 잃어버린 경우 redivisor 프로세스의 로그(또는 .dev/master.key가 있는 .dev 폴더 삭제 후 재시작)에서 다시 확인할 수 있습니다."
+    },
+    "preferences": {
+      "title": "기본 설정",
+      "body": "관리자에게 보여줄 기본 언어와 타임존을 선택해주세요. 사용자별로 나중에 변경할 수 있습니다.",
+      "locale": "기본 언어",
+      "timezone": "타임존",
+      "timezone_hint": "IANA 타임존(예: Asia/Seoul, UTC)을 입력하거나 비워두면 UTC가 사용됩니다."
+    },
+    "master_key": {
+      "title": "마스터 키 안내",
+      "body": "Redivisor는 인스턴스 자격증명을 AES-256-GCM 마스터 키로 암호화합니다. 이 키 없이는 저장된 비밀을 복호화할 수 없습니다.",
+      "where_title": "키 보관 위치",
+      "where_body": "현재 프로세스는 REDIVISOR_MASTER_KEY 환경 변수에서 키를 읽고 있습니다. 운영 환경에서는 안전한 비밀 관리 시스템(Vault, AWS KMS 등)에 백업해두세요.",
+      "warning": "이 키를 분실하면 등록된 인스턴스의 비밀을 복구할 방법이 없습니다.",
+      "acknowledge": "마스터 키 분실 시 자격증명 복호화가 불가능하다는 점을 이해했습니다."
+    },
+    "account": {
+      "title": "관리자 계정 만들기",
+      "body": "첫 사용자는 자동으로 관리자(admin) 권한을 받습니다.",
+      "display_name": "표시 이름",
+      "email": "이메일",
+      "password": "비밀번호",
+      "password_hint": "12자 이상으로 설정해주세요.",
+      "submitting": "계정 생성 중..."
+    },
+    "errors": {
+      "invalid_token": "토큰이 올바르지 않거나 만료되었습니다.",
+      "already_completed": "초기 설정이 이미 완료되었습니다. 로그인 화면으로 이동해주세요.",
+      "validation_failed": "입력 값을 다시 확인해주세요.",
+      "generic": "설정을 완료할 수 없습니다."
+    },
+    "done": {
+      "title": "초기 설정 완료",
+      "body": "관리자 계정이 만들어졌습니다. 잠시 후 자동으로 로그인 화면으로 이동합니다.",
+      "manual": "로그인 화면으로 이동"
+    }
   }
 }

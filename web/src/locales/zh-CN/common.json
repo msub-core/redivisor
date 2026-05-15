@@ -38,5 +38,86 @@
     "light": "浅色",
     "dark": "深色",
     "system": "跟随系统"
+  },
+  "common": {
+    "loading": "加载中……",
+    "next": "下一步",
+    "back": "上一步",
+    "submit": "完成",
+    "save": "保存",
+    "cancel": "取消",
+    "error": "错误"
+  },
+  "login": {
+    "title": "登录",
+    "subtitle": "登录 Redivisor 管理控制台。",
+    "email": "电子邮箱",
+    "password": "密码",
+    "submit": "登录",
+    "submitting": "登录中……",
+    "error": {
+      "bad_credentials": "邮箱或密码不正确。",
+      "network": "无法连接到服务器。",
+      "generic": "登录失败。"
+    }
+  },
+  "user": {
+    "menu": {
+      "signed_in_as": "当前账户",
+      "logout": "退出登录"
+    }
+  },
+  "setup": {
+    "title": "初始化 Redivisor",
+    "subtitle": "首次安装 — 完成以下步骤以创建管理员账户并设置基础项。",
+    "step": "第 {{current}} 步 / 共 {{total}} 步",
+    "steps": {
+      "token": "安装令牌",
+      "preferences": "偏好设置",
+      "master_key": "主密钥",
+      "account": "管理员账户"
+    },
+    "token": {
+      "title": "确认安装令牌",
+      "body": "请将首次启动时打印在 redivisor 服务端日志中的 setup token 粘贴到下方。该令牌只生成一次。",
+      "label": "Setup token",
+      "placeholder": "例如:XeCLrcBrUQ0l-dG-2xTQXhIBYudH4oad",
+      "hint": "丢失了?请查看 redivisor 进程日志,或删除 .dev 目录后重启以重新生成。"
+    },
+    "preferences": {
+      "title": "默认设置",
+      "body": "为管理员用户选择默认语言和时区。两者均可在之后按用户更改。",
+      "locale": "默认语言",
+      "timezone": "时区",
+      "timezone_hint": "输入 IANA 时区(如 Asia/Shanghai、UTC)。留空则使用 UTC。"
+    },
+    "master_key": {
+      "title": "关于主密钥",
+      "body": "Redivisor 使用 AES-256-GCM 主密钥加密 Redis 凭据。没有该密钥,已存储的机密将无法恢复。",
+      "where_title": "密钥的保存位置",
+      "where_body": "当前进程从环境变量 REDIVISOR_MASTER_KEY 读取密钥。生产环境请将其备份到合适的机密管理系统(Vault、AWS KMS 等)。",
+      "warning": "如果丢失此密钥,已注册实例的凭据将无法找回。",
+      "acknowledge": "我已知悉丢失主密钥后已保存的凭据将无法恢复。"
+    },
+    "account": {
+      "title": "创建管理员账户",
+      "body": "第一位用户将自动获得 admin 角色。",
+      "display_name": "显示名称",
+      "email": "电子邮箱",
+      "password": "密码",
+      "password_hint": "至少 12 个字符。",
+      "submitting": "正在创建账户……"
+    },
+    "errors": {
+      "invalid_token": "安装令牌无效或已过期。",
+      "already_completed": "初始化已完成,请直接登录。",
+      "validation_failed": "请检查表单内容。",
+      "generic": "无法完成初始化。"
+    },
+    "done": {
+      "title": "初始化完成",
+      "body": "管理员账户已创建。即将自动跳转到登录页面。",
+      "manual": "前往登录"
+    }
   }
 }

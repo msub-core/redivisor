@@ -38,5 +38,86 @@
     "light": "Light",
     "dark": "Dark",
     "system": "System"
+  },
+  "common": {
+    "loading": "Loading...",
+    "next": "Next",
+    "back": "Back",
+    "submit": "Finish",
+    "save": "Save",
+    "cancel": "Cancel",
+    "error": "Error"
+  },
+  "login": {
+    "title": "Sign in",
+    "subtitle": "Sign in to the Redivisor admin console.",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "error": {
+      "bad_credentials": "Email or password is incorrect.",
+      "network": "Cannot reach the server.",
+      "generic": "Sign-in failed."
+    }
+  },
+  "user": {
+    "menu": {
+      "signed_in_as": "Signed in as",
+      "logout": "Sign out"
+    }
+  },
+  "setup": {
+    "title": "Set up Redivisor",
+    "subtitle": "First-time install — follow these steps to create the admin account and pick the basics.",
+    "step": "Step {{current}} of {{total}}",
+    "steps": {
+      "token": "Setup token",
+      "preferences": "Preferences",
+      "master_key": "Master key",
+      "account": "Admin account"
+    },
+    "token": {
+      "title": "Confirm the setup token",
+      "body": "Paste the setup token that was printed to the redivisor server log on first boot. It is generated once.",
+      "label": "Setup token",
+      "placeholder": "e.g. XeCLrcBrUQ0l-dG-2xTQXhIBYudH4oad",
+      "hint": "Lost it? Check the redivisor process logs, or delete the .dev directory and restart to mint a new one."
+    },
+    "preferences": {
+      "title": "Defaults",
+      "body": "Pick the default language and timezone for the admin user. Both can be changed later per-user.",
+      "locale": "Default language",
+      "timezone": "Timezone",
+      "timezone_hint": "Enter an IANA timezone like Asia/Seoul or UTC. Leave empty for UTC."
+    },
+    "master_key": {
+      "title": "About the master key",
+      "body": "Redivisor encrypts Redis credentials with an AES-256-GCM master key. Without it the stored secrets cannot be recovered.",
+      "where_title": "Where the key lives",
+      "where_body": "The running process reads the key from the REDIVISOR_MASTER_KEY environment variable. In production, back it up to a proper secret manager (Vault, AWS KMS, etc.).",
+      "warning": "If you lose this key there is no way to recover the credentials of registered instances.",
+      "acknowledge": "I understand that losing the master key makes saved credentials unrecoverable."
+    },
+    "account": {
+      "title": "Create the admin account",
+      "body": "The first user is granted the admin role automatically.",
+      "display_name": "Display name",
+      "email": "Email",
+      "password": "Password",
+      "password_hint": "At least 12 characters.",
+      "submitting": "Creating account…"
+    },
+    "errors": {
+      "invalid_token": "The setup token is invalid or expired.",
+      "already_completed": "Setup is already complete. Please sign in.",
+      "validation_failed": "Please review the form fields.",
+      "generic": "Could not complete setup."
+    },
+    "done": {
+      "title": "Setup complete",
+      "body": "The admin account is ready. You'll be redirected to the sign-in screen shortly.",
+      "manual": "Go to sign-in"
+    }
   }
 }
