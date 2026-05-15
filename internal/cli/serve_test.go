@@ -120,11 +120,14 @@ func TestServeHealthVersionAndShutdown(t *testing.T) {
 		t.Errorf("expected request_id in envelope meta")
 	}
 
-	// Unknown route returns 404 via envelope.
-	resp, _ = http.Get("http://" + addr + "/no/such")
+	// Unknown API route returns 404 via envelope. Unknown non-API
+	// routes are handled by the SPA — they get the dashboard
+	// index.html so React Router can decide what to do — so we
+	// assert specifically on the /api/v1 namespace here.
+	resp, _ = http.Get("http://" + addr + "/api/v1/no/such")
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusNotFound {
-		t.Errorf("unknown route status = %d", resp.StatusCode)
+		t.Errorf("unknown API route status = %d", resp.StatusCode)
 	}
 
 	// Shut down via ctx cancellation.

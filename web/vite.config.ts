@@ -37,7 +37,10 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: 'dist',
+    // The Go binary embeds the built bundle via go:embed in
+    // internal/webui — write directly there so `make build` doesn't
+    // need a copy step.
+    outDir: '../internal/webui/dist',
     emptyOutDir: true,
     sourcemap: true,
     target: 'es2022',

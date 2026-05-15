@@ -24,6 +24,11 @@ web/coverage/
 .pnpm-store/
 *.tsbuildinfo
 
+# Embedded dashboard bundle (output of `pnpm --dir web build`).
+# Keep the directory so go:embed has a target.
+internal/webui/dist/*
+!internal/webui/dist/.gitkeep
+
 # Editors / OS
 .idea/
 .vscode/

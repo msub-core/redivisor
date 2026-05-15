@@ -15,6 +15,7 @@ import (
 	"github.com/lee101570/redivisor/internal/obs"
 	"github.com/lee101570/redivisor/internal/server"
 	"github.com/lee101570/redivisor/internal/storage"
+	"github.com/lee101570/redivisor/internal/webui"
 )
 
 // serveOptions captures the flags `redivisor serve` accepts.
@@ -135,12 +136,19 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 	// Build the HTTP layer.
 	health := api.NewHealthHandler()
 	health.AddChecker("metadata", store)
+	if !webui.HasBundle() {
+		logger.Warn().Msg(
+			"dashboard bundle is missing; rebuild after `pnpm --dir web build`. " +
+				"The API endpoints still work.")
+	}
+
 	router := api.NewRouter(api.RouterConfig{
 		Logger:    logger,
 		Health:    health,
 		Auth:      api.AuthConfig{Token: apiToken},
 		Instances: api.NewInstancesHandler(repo, nil),
 		Backups:   api.NewBackupsHandler(backupRuns, backupEngine),
+		WebUI:     webui.Handler(),
 	})
 
 	srv := server.New(server.Config{

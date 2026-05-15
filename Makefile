@@ -23,6 +23,10 @@ GO             ?= go
 GOFLAGS        ?=
 TESTFLAGS      ?= -race -count=1
 
+WEB_DIR        := web
+WEB_DIST       := internal/webui/dist
+PNPM           ?= pnpm
+
 ##@ General
 
 .PHONY: help
@@ -38,17 +42,39 @@ tidy: ## go mod tidy
 	$(GO) mod tidy
 
 .PHONY: build
-build: ## Build the redivisor binary into ./bin
+build: web ## Build the redivisor binary into ./bin (web first, then Go)
 	@mkdir -p $(BIN_DIR)
 	$(GO) build $(GOFLAGS) -trimpath -ldflags '$(LDFLAGS)' -o $(BINARY) ./cmd/redivisor
+
+.PHONY: build-go
+build-go: ## Build only the Go binary (uses whatever dashboard bundle is on disk)
+	@mkdir -p $(BIN_DIR)
+	$(GO) build $(GOFLAGS) -trimpath -ldflags '$(LDFLAGS)' -o $(BINARY) ./cmd/redivisor
+
+.PHONY: web
+web: ## Build the web dashboard into internal/webui/dist
+	@command -v $(PNPM) >/dev/null 2>&1 || { \
+	  echo "pnpm is required to build the dashboard. See https://pnpm.io/installation"; \
+	  exit 1; \
+	}
+	$(PNPM) --dir $(WEB_DIR) install --frozen-lockfile
+	$(PNPM) --dir $(WEB_DIR) build
+	@# vite's emptyOutDir wipes the embed target — restore the .gitkeep so
+	@# go:embed still has something to point at on a fresh checkout.
+	@touch $(WEB_DIST)/.gitkeep
+
+.PHONY: web-dev
+web-dev: ## Run the Vite dev server (proxies /api to REDIVISOR_API_ORIGIN or :8080)
+	$(PNPM) --dir $(WEB_DIR) dev
 
 .PHONY: run
 run: ## Run `redivisor` directly with `go run`
 	$(GO) run ./cmd/redivisor
 
 .PHONY: clean
-clean: ## Remove build artifacts
+clean: ## Remove build artifacts (binary, coverage, web dist)
 	rm -rf $(BIN_DIR) dist coverage.out coverage.html
+	find $(WEB_DIST) -mindepth 1 ! -name .gitkeep -delete 2>/dev/null || true
 
 ##@ Quality
 

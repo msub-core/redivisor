@@ -16,6 +16,9 @@ type RouterConfig struct {
 	Auth      AuthConfig
 	Instances *InstancesHandler
 	Backups   *BackupsHandler
+	// WebUI, if set, serves the embedded dashboard for every path not
+	// claimed by the API. Leave nil in API-only deployments.
+	WebUI http.Handler
 }
 
 // NewRouter returns the redivisor HTTP router.
@@ -49,11 +52,22 @@ func NewRouter(cfg RouterConfig) *chi.Mux {
 			// ...while listing and lookup live at the top level.
 			r.Mount("/backups", cfg.Backups.Routes())
 		}
+
+		// Unknown /api/v1 paths must keep the envelope shape so clients
+		// don't accidentally render SPA HTML as data. We register a
+		// catchall inside the sub-route so it wins over the top-level
+		// /* SPA handler (chi resolves more specific routes first).
+		r.HandleFunc("/*", notFoundHandler)
 	})
 
-	// Default 404 / 405 also flow through our envelope shape.
-	r.NotFound(notFoundHandler)
-	r.MethodNotAllowed(methodNotAllowedHandler)
+	// The dashboard catches everything else — index.html with SPA
+	// fallback, or a clear 503 if the bundle hasn't been built.
+	if cfg.WebUI != nil {
+		r.Handle("/*", cfg.WebUI)
+	} else {
+		r.NotFound(notFoundHandler)
+		r.MethodNotAllowed(methodNotAllowedHandler)
+	}
 
 	return r
 }
