@@ -13,7 +13,34 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/lee101570/redivisor/internal/store"
 )
+
+// seedBootstrapCompleted opens the metadata DB at dsn, applies
+// migrations, and writes a completed_at row to settings so the
+// bootstrap gate lets requests through. Used by tests that don't care
+// about the wizard flow itself.
+func seedBootstrapCompleted(t *testing.T, dsn string) {
+	t.Helper()
+	ctx := context.Background()
+
+	s, err := store.Open(ctx, store.Config{Driver: store.DriverSQLite, DSN: dsn})
+	if err != nil {
+		t.Fatalf("seed: store.Open: %v", err)
+	}
+	defer s.Close()
+	if err := s.Up(ctx); err != nil {
+		t.Fatalf("seed: Up: %v", err)
+	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	if _, err := s.DB().ExecContext(ctx,
+		`INSERT INTO settings(key, value_json, updated_at) VALUES (?, ?, ?)`,
+		"bootstrap.completed_at", now, now,
+	); err != nil {
+		t.Fatalf("seed: insert: %v", err)
+	}
+}
 
 // pickFreePort asks the OS for an ephemeral TCP port.
 func pickFreePort(t *testing.T) string {
@@ -55,6 +82,10 @@ func TestServeHealthVersionAndShutdown(t *testing.T) {
 		t.Fatalf("rand: %v", err)
 	}
 	t.Setenv("REDIVISOR_SERVE_TEST_KEY", base64.StdEncoding.EncodeToString(key))
+
+	// Pre-complete bootstrap so /api/v1/* is reachable. The actual
+	// bootstrap flow is exercised by setup_test.go in internal/api.
+	seedBootstrapCompleted(t, dsn)
 
 	addr := pickFreePort(t)
 	root := NewRootCommand()

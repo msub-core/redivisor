@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/subtle"
 	"net"
 	"net/http"
@@ -17,8 +18,15 @@ import (
 // ::1. This keeps a token-less dev setup usable without silently
 // exposing an unauthenticated API to the network — binding to
 // 0.0.0.0 without a token simply yields 403s for non-local clients.
+//
+// BootstrapCheck, if set, gates protected endpoints behind the
+// first-run wizard: a request that passes auth still gets a 401 with
+// code "setup_required" until BootstrapCheck reports the bootstrap is
+// complete. Setup endpoints sit outside this middleware so the wizard
+// itself stays reachable.
 type AuthConfig struct {
-	Token string
+	Token          string
+	BootstrapCheck func(ctx context.Context) (completed bool, err error)
 }
 
 // AuthMiddleware enforces AuthConfig. It is intended to wrap the
@@ -40,6 +48,22 @@ func AuthMiddleware(cfg AuthConfig) func(http.Handler) http.Handler {
 				WriteError(w, r, http.StatusForbidden, "loopback_only",
 					"API token is not configured; only loopback clients are allowed")
 				return
+			}
+
+			// Bootstrap gate: even loopback / bearer-authed callers
+			// can't use the API until the first-run wizard is done.
+			if cfg.BootstrapCheck != nil {
+				done, err := cfg.BootstrapCheck(r.Context())
+				if err != nil {
+					WriteError(w, r, http.StatusInternalServerError,
+						"bootstrap_check_failed", err.Error())
+					return
+				}
+				if !done {
+					WriteError(w, r, http.StatusUnauthorized, "setup_required",
+						"complete the initial setup at /api/v1/setup first")
+					return
+				}
 			}
 			next.ServeHTTP(w, r)
 		})

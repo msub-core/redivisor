@@ -14,6 +14,7 @@ type RouterConfig struct {
 	Logger    zerolog.Logger
 	Health    *HealthHandler
 	Auth      AuthConfig
+	Setup     *SetupHandler
 	Instances *InstancesHandler
 	Backups   *BackupsHandler
 	// WebUI, if set, serves the embedded dashboard for every path not
@@ -38,20 +39,31 @@ func NewRouter(cfg RouterConfig) *chi.Mux {
 	r.Get("/readyz", cfg.Health.Ready)
 
 	r.Route("/api/v1", func(r chi.Router) {
-		// Everything under /api/v1 is gated by the auth middleware.
-		r.Use(AuthMiddleware(cfg.Auth))
+		// Setup endpoints are reachable without a token (bootstrap
+		// happens before any account or token exists). They sit
+		// *outside* AuthMiddleware so a fresh install can complete
+		// the wizard.
+		if cfg.Setup != nil {
+			r.Mount("/setup", cfg.Setup.Routes())
+		}
 
-		r.Get("/version", VersionHandler)
-		if cfg.Instances != nil {
-			r.Mount("/instances", cfg.Instances.Routes())
-		}
-		if cfg.Backups != nil {
-			// Creating a backup is scoped under its parent instance so
-			// the path mirrors the resource hierarchy...
-			r.Post("/instances/{id}/backups", cfg.Backups.CreateForInstance)
-			// ...while listing and lookup live at the top level.
-			r.Mount("/backups", cfg.Backups.Routes())
-		}
+		// Everything else under /api/v1 is gated by the auth
+		// middleware (bearer token or loopback).
+		r.Group(func(r chi.Router) {
+			r.Use(AuthMiddleware(cfg.Auth))
+
+			r.Get("/version", VersionHandler)
+			if cfg.Instances != nil {
+				r.Mount("/instances", cfg.Instances.Routes())
+			}
+			if cfg.Backups != nil {
+				// Creating a backup is scoped under its parent instance
+				// so the path mirrors the resource hierarchy...
+				r.Post("/instances/{id}/backups", cfg.Backups.CreateForInstance)
+				// ...while listing and lookup live at the top level.
+				r.Mount("/backups", cfg.Backups.Routes())
+			}
+		})
 
 		// Unknown /api/v1 paths must keep the envelope shape so clients
 		// don't accidentally render SPA HTML as data. We register a

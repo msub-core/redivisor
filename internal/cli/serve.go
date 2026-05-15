@@ -14,7 +14,9 @@ import (
 	"github.com/lee101570/redivisor/internal/backup"
 	"github.com/lee101570/redivisor/internal/obs"
 	"github.com/lee101570/redivisor/internal/server"
+	"github.com/lee101570/redivisor/internal/setup"
 	"github.com/lee101570/redivisor/internal/storage"
+	"github.com/lee101570/redivisor/internal/users"
 	"github.com/lee101570/redivisor/internal/webui"
 )
 
@@ -133,6 +135,21 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 		return fmt.Errorf("serve: backup engine: %w", err)
 	}
 
+	// Bootstrap: mint a setup token on first boot and log it so the
+	// operator can paste it into the wizard.
+	usersRepo := users.NewRepository(store.DB())
+	setupSvc := setup.NewService(store.DB(), usersRepo)
+	bootstrapCtx, bootstrapCancel := context.WithTimeout(ctx, 5*time.Second)
+	if token, created, err := setupSvc.EnsureToken(bootstrapCtx); err != nil {
+		bootstrapCancel()
+		return fmt.Errorf("serve: bootstrap: %w", err)
+	} else if created {
+		logger.Warn().
+			Str("token", token).
+			Msg("first run detected — paste this setup token into the dashboard at /setup")
+	}
+	bootstrapCancel()
+
 	// Build the HTTP layer.
 	health := api.NewHealthHandler()
 	health.AddChecker("metadata", store)
@@ -143,9 +160,16 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 	}
 
 	router := api.NewRouter(api.RouterConfig{
-		Logger:    logger,
-		Health:    health,
-		Auth:      api.AuthConfig{Token: apiToken},
+		Logger: logger,
+		Health: health,
+		Auth: api.AuthConfig{
+			Token: apiToken,
+			BootstrapCheck: func(ctx context.Context) (bool, error) {
+				st, err := setupSvc.Status(ctx)
+				return st.Completed, err
+			},
+		},
+		Setup:     api.NewSetupHandler(setupSvc),
 		Instances: api.NewInstancesHandler(repo, nil),
 		Backups:   api.NewBackupsHandler(backupRuns, backupEngine),
 		WebUI:     webui.Handler(),
