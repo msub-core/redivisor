@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 
 import { AppShell } from '@/components/AppShell';
 import { HomePage } from '@/routes/HomePage';
+import { InstancesPage } from '@/routes/InstancesPage';
 import { LoginPage } from '@/routes/LoginPage';
 import { SetupWizard } from '@/routes/SetupWizard';
 import { ComingSoonPage } from '@/routes/ComingSoonPage';
@@ -46,7 +47,7 @@ function AppRoutes() {
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
-          <Route path="instances" element={<ComingSoonPage titleKey="nav.instances" />} />
+          <Route path="instances" element={<InstancesPage />} />
           <Route path="backups" element={<ComingSoonPage titleKey="nav.backups" />} />
         </Route>
       </Route>

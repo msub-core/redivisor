@@ -67,6 +67,55 @@
       "logout": "Sign out"
     }
   },
+  "instances": {
+    "title": "Instances",
+    "subtitle": "Redis instances Redivisor manages on your behalf.",
+    "actions": {
+      "new": "Add instance",
+      "refresh": "Refresh"
+    },
+    "empty": {
+      "title": "No instances yet",
+      "body": "Register your first Redis instance to get started.",
+      "cta": "Add instance"
+    },
+    "columns": {
+      "name": "Name",
+      "topology": "Topology",
+      "address": "Address",
+      "tags": "Tags",
+      "created_at": "Registered"
+    },
+    "errors": {
+      "load": "Could not load instances.",
+      "generic": "The request failed."
+    },
+    "create": {
+      "title": "Register instance",
+      "subtitle": "Add a Standalone Redis instance. Sentinel and Cluster support arrive later.",
+      "fields": {
+        "name": "Name",
+        "name_hint": "Unique identifier, e.g. prod-cache",
+        "addr": "Address",
+        "addr_hint": "host:port — e.g. 127.0.0.1:6379",
+        "db": "Database",
+        "username": "Username",
+        "username_hint": "Redis ACL user (optional)",
+        "password": "Password",
+        "password_hint": "Redis AUTH password (optional)",
+        "tags": "Tags",
+        "tags_hint": "Comma-separated, e.g. prod, cache"
+      },
+      "submit": "Add instance",
+      "submitting": "Adding…",
+      "errors": {
+        "already_exists": "An instance with that name already exists.",
+        "validation_failed": "Please review the form fields.",
+        "create_failed": "Could not register the instance.",
+        "generic": "The request failed."
+      }
+    }
+  },
   "setup": {
     "title": "Set up Redivisor",
     "subtitle": "First-time install — follow these steps to create the admin account and pick the basics.",

@@ -67,6 +67,55 @@
       "logout": "退出登录"
     }
   },
+  "instances": {
+    "title": "实例",
+    "subtitle": "由 Redivisor 管理的 Redis 实例列表。",
+    "actions": {
+      "new": "添加实例",
+      "refresh": "刷新"
+    },
+    "empty": {
+      "title": "尚未注册任何实例",
+      "body": "注册第一个 Redis 实例以开始使用。",
+      "cta": "立即添加"
+    },
+    "columns": {
+      "name": "名称",
+      "topology": "拓扑",
+      "address": "地址",
+      "tags": "标签",
+      "created_at": "注册时间"
+    },
+    "errors": {
+      "load": "无法加载实例列表。",
+      "generic": "请求失败。"
+    },
+    "create": {
+      "title": "注册实例",
+      "subtitle": "添加一个 Standalone Redis 实例(Sentinel / Cluster 将在后续版本支持)。",
+      "fields": {
+        "name": "名称",
+        "name_hint": "唯一标识符,例如 prod-cache",
+        "addr": "地址",
+        "addr_hint": "host:port,例如 127.0.0.1:6379",
+        "db": "数据库",
+        "username": "用户名",
+        "username_hint": "Redis ACL 用户(可选)",
+        "password": "密码",
+        "password_hint": "Redis AUTH 密码(可选)",
+        "tags": "标签",
+        "tags_hint": "用逗号分隔,例如 prod, cache"
+      },
+      "submit": "添加",
+      "submitting": "正在添加……",
+      "errors": {
+        "already_exists": "已存在同名实例。",
+        "validation_failed": "请检查表单内容。",
+        "create_failed": "无法注册实例。",
+        "generic": "请求失败。"
+      }
+    }
+  },
   "setup": {
     "title": "初始化 Redivisor",
     "subtitle": "首次安装 — 完成以下步骤以创建管理员账户并设置基础项。",

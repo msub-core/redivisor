@@ -113,6 +113,34 @@ export interface LoginRequest {
   password: string;
 }
 
+// --- Instances -------------------------------------------------------
+
+export type Topology = 'standalone' | 'sentinel' | 'cluster';
+
+export interface Instance {
+  id: string;
+  name: string;
+  topology: Topology;
+  address: string;
+  tags: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateInstanceRequest {
+  name: string;
+  addr: string;
+  db?: number;
+  username?: string;
+  password?: string;
+  tags?: string[];
+}
+
+export interface PingResult {
+  ping: string;
+  info: Record<string, string>;
+}
+
 // --- Endpoint helpers -------------------------------------------------
 
 export const api = {
@@ -129,5 +157,18 @@ export const api = {
     login: (body: LoginRequest) =>
       apiFetch<CurrentUser>('/api/v1/auth/login', { method: 'POST', body }),
     logout: () => apiFetch<void>('/api/v1/auth/logout', { method: 'POST' }),
+  },
+
+  instances: {
+    list: () => apiFetch<Instance[]>('/api/v1/instances'),
+    get: (id: string) => apiFetch<Instance>(`/api/v1/instances/${encodeURIComponent(id)}`),
+    create: (body: CreateInstanceRequest) =>
+      apiFetch<Instance>('/api/v1/instances', { method: 'POST', body }),
+    remove: (id: string) =>
+      apiFetch<void>(`/api/v1/instances/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    ping: (id: string) =>
+      apiFetch<PingResult>(`/api/v1/instances/${encodeURIComponent(id)}/ping`, {
+        method: 'POST',
+      }),
   },
 };
