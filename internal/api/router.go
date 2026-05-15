@@ -14,6 +14,7 @@ type RouterConfig struct {
 	Logger    zerolog.Logger
 	Health    *HealthHandler
 	Auth      AuthConfig
+	AuthAPI   *AuthHandler
 	Setup     *SetupHandler
 	Instances *InstancesHandler
 	Backups   *BackupsHandler
@@ -38,6 +39,8 @@ func NewRouter(cfg RouterConfig) *chi.Mux {
 	r.Get("/healthz", cfg.Health.Live)
 	r.Get("/readyz", cfg.Health.Ready)
 
+	authMW := AuthMiddleware(cfg.Auth)
+
 	r.Route("/api/v1", func(r chi.Router) {
 		// Setup endpoints are reachable without a token (bootstrap
 		// happens before any account or token exists). They sit
@@ -47,10 +50,18 @@ func NewRouter(cfg RouterConfig) *chi.Mux {
 			r.Mount("/setup", cfg.Setup.Routes())
 		}
 
+		// Auth endpoints mix public (login) and protected (logout, me)
+		// routes. The AuthHandler scopes its own subtree, passing the
+		// shared middleware in so /logout and /me share the same gate
+		// as everything else.
+		if cfg.AuthAPI != nil {
+			r.Mount("/auth", cfg.AuthAPI.Routes(authMW))
+		}
+
 		// Everything else under /api/v1 is gated by the auth
-		// middleware (bearer token or loopback).
+		// middleware (bearer token / session / loopback).
 		r.Group(func(r chi.Router) {
-			r.Use(AuthMiddleware(cfg.Auth))
+			r.Use(authMW)
 
 			r.Get("/version", VersionHandler)
 			if cfg.Instances != nil {

@@ -42,16 +42,20 @@ func TestAuthLoopbackOnlyMode(t *testing.T) {
 		}
 	})
 
-	t.Run("non-loopback forbidden", func(t *testing.T) {
+	t.Run("non-loopback without session is unauthorized", func(t *testing.T) {
+		// In session/loopback mode (no token), a non-loopback request
+		// without a session cookie is "login required" — a 401, not
+		// a flat 403 — so the dashboard knows to surface the login
+		// screen instead of a hard wall.
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/version", nil)
 		req.RemoteAddr = "203.0.113.7:40000"
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, req)
-		if rec.Code != http.StatusForbidden {
-			t.Errorf("non-loopback status = %d, want 403", rec.Code)
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("non-loopback status = %d, want 401", rec.Code)
 		}
 		env := decodeEnvelope(t, rec.Body)
-		if env.Error == nil || env.Error.Code != "loopback_only" {
+		if env.Error == nil || env.Error.Code != "unauthorized" {
 			t.Errorf("unexpected error: %+v", env.Error)
 		}
 	})

@@ -138,7 +138,9 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 	// Bootstrap: mint a setup token on first boot and log it so the
 	// operator can paste it into the wizard.
 	usersRepo := users.NewRepository(store.DB())
+	sessionsRepo := users.NewSessionRepository(store.DB())
 	setupSvc := setup.NewService(store.DB(), usersRepo)
+	authAPI := api.NewAuthHandler(usersRepo, sessionsRepo)
 	bootstrapCtx, bootstrapCancel := context.WithTimeout(ctx, 5*time.Second)
 	if token, created, err := setupSvc.EnsureToken(bootstrapCtx); err != nil {
 		bootstrapCancel()
@@ -163,12 +165,14 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 		Logger: logger,
 		Health: health,
 		Auth: api.AuthConfig{
-			Token: apiToken,
+			Token:         apiToken,
+			SessionLookup: authAPI.LookupSession,
 			BootstrapCheck: func(ctx context.Context) (bool, error) {
 				st, err := setupSvc.Status(ctx)
 				return st.Completed, err
 			},
 		},
+		AuthAPI:   authAPI,
 		Setup:     api.NewSetupHandler(setupSvc),
 		Instances: api.NewInstancesHandler(repo, nil),
 		Backups:   api.NewBackupsHandler(backupRuns, backupEngine),
