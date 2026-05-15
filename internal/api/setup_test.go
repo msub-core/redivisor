@@ -103,7 +103,7 @@ func TestSetupCompleteHappyPath(t *testing.T) {
 	ctx := context.Background()
 
 	// Issue a setup token directly (matches what serve does at startup).
-	token, created, err := rig.svc.EnsureToken(ctx)
+	token, created, err := rig.svc.EnsureToken(ctx, "")
 	if err != nil || !created {
 		t.Fatalf("EnsureToken: created=%v err=%v", created, err)
 	}
@@ -148,7 +148,7 @@ func TestSetupCompleteHappyPath(t *testing.T) {
 func TestSetupRejectsWrongToken(t *testing.T) {
 	t.Parallel()
 	rig := newSetupRig(t)
-	if _, _, err := rig.svc.EnsureToken(context.Background()); err != nil {
+	if _, _, err := rig.svc.EnsureToken(context.Background(), ""); err != nil {
 		t.Fatalf("EnsureToken: %v", err)
 	}
 
@@ -172,7 +172,7 @@ func TestSetupRejectsSecondCompletion(t *testing.T) {
 	t.Parallel()
 	rig := newSetupRig(t)
 	ctx := context.Background()
-	token, _, _ := rig.svc.EnsureToken(ctx)
+	token, _, _ := rig.svc.EnsureToken(ctx, "")
 
 	// First completion.
 	first := fmt.Sprintf(`{
@@ -196,17 +196,94 @@ func TestSetupRejectsSecondCompletion(t *testing.T) {
 func TestSetupValidationErrors(t *testing.T) {
 	t.Parallel()
 	rig := newSetupRig(t)
-	if _, _, err := rig.svc.EnsureToken(context.Background()); err != nil {
+	if _, _, err := rig.svc.EnsureToken(context.Background(), ""); err != nil {
 		t.Fatalf("EnsureToken: %v", err)
 	}
 
-	// Token is the first required field — leaving it out keys off the
-	// handler's own validation rather than the service's.
+	// Non-loopback caller with no token → handler's own validation
+	// path must reject it before the service ever runs. (Loopback
+	// callers are exempt; see TestSetupLoopbackExempt.)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/setup",
+		bytes.NewBufferString(`{"email":"a@b.co","display_name":"x","password":"longenoughpassword"}`))
+	req.RemoteAddr = "203.0.113.10:55555"
+	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
-	rig.router.ServeHTTP(rec, postJSON("/api/v1/setup",
-		`{"email":"a@b.co","display_name":"x","password":"longenoughpassword"}`))
+	rig.router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("missing-token status = %d, want 400", rec.Code)
+	}
+}
+
+// TestSetupStatusReportsTokenRequired pins down the loopback-detection
+// half of the contract: the wizard relies on the boolean to know
+// whether to hide the token step.
+func TestSetupStatusReportsTokenRequired(t *testing.T) {
+	t.Parallel()
+	rig := newSetupRig(t)
+
+	cases := []struct {
+		name       string
+		remoteAddr string
+		want       bool
+	}{
+		{"loopback IPv4", "127.0.0.1:55555", false},
+		{"loopback IPv6", "[::1]:55555", false},
+		{"external", "203.0.113.10:55555", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/setup/status", nil)
+			req.RemoteAddr = tc.remoteAddr
+			rec := httptest.NewRecorder()
+			rig.router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, body=%s", rec.Code, rec.Body)
+			}
+			var resp struct {
+				Data setupStatusDTO `json:"data"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if resp.Data.TokenRequired != tc.want {
+				t.Errorf("TokenRequired = %v, want %v", resp.Data.TokenRequired, tc.want)
+			}
+		})
+	}
+}
+
+// TestSetupLoopbackExempt covers the docker / homelab scenario: no
+// REDIVISOR_SETUP_TOKEN was set, no token has been minted (or the
+// operator simply didn't fish it out of the log), and the operator
+// opens the wizard from localhost. The completion should go through
+// without a token.
+func TestSetupLoopbackExempt(t *testing.T) {
+	t.Parallel()
+	rig := newSetupRig(t)
+	// Deliberately *not* calling EnsureToken — there is no stored
+	// token at all, which is the worst case for the loopback path.
+
+	payload := `{
+		"email": "admin@example.com",
+		"display_name": "Admin",
+		"password": "longenoughpassword"
+	}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/setup",
+		bytes.NewBufferString(payload))
+	req.RemoteAddr = "127.0.0.1:55555"
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	rig.router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("loopback complete status = %d, body=%s", rec.Code, rec.Body)
+	}
+	st, err := rig.svc.Status(context.Background())
+	if err != nil {
+		t.Fatalf("Status: %v", err)
+	}
+	if !st.Completed {
+		t.Fatal("expected bootstrap to be marked complete")
 	}
 }
 

@@ -35,6 +35,12 @@ type serveOptions struct {
 // defaultAPITokenEnv is the conventional env var for the API bearer token.
 const defaultAPITokenEnv = "REDIVISOR_API_TOKEN"
 
+// setupTokenEnv lets operators inject the first-run setup token from
+// their orchestrator (docker-compose env file, k8s secret, etc.) instead
+// of having to scrape it out of the server log. When set, redivisor
+// trusts the value as if it had just minted it.
+const setupTokenEnv = "REDIVISOR_SETUP_TOKEN"
+
 func newServeCommand() *cobra.Command {
 	o := &serveOptions{}
 
@@ -135,22 +141,37 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 		return fmt.Errorf("serve: backup engine: %w", err)
 	}
 
-	// Bootstrap: mint a setup token on first boot and log it so the
-	// operator can paste it into the wizard.
+	// Bootstrap: make sure the first-run wizard can authenticate. The
+	// rules:
+	//   - REDIVISOR_SETUP_TOKEN set → trust that value, log nothing
+	//     sensitive (the operator already has it).
+	//   - Otherwise mint a random token on first boot and log it so the
+	//     operator can paste it into the wizard.
+	//   - Loopback callers are exempt from the token check entirely
+	//     (handled in the setup HTTP layer); this still runs so a token
+	//     exists as a fallback for non-loopback access.
 	usersRepo := users.NewRepository(store.DB())
 	sessionsRepo := users.NewSessionRepository(store.DB())
 	setupSvc := setup.NewService(store.DB(), usersRepo)
 	authAPI := api.NewAuthHandler(usersRepo, sessionsRepo)
+	envSetupToken := os.Getenv(setupTokenEnv)
 	bootstrapCtx, bootstrapCancel := context.WithTimeout(ctx, 5*time.Second)
-	if token, created, err := setupSvc.EnsureToken(bootstrapCtx); err != nil {
-		bootstrapCancel()
+	token, created, err := setupSvc.EnsureToken(bootstrapCtx, envSetupToken)
+	bootstrapCancel()
+	if err != nil {
 		return fmt.Errorf("serve: bootstrap: %w", err)
-	} else if created {
+	}
+	switch {
+	case envSetupToken != "":
+		logger.Info().
+			Str("env", setupTokenEnv).
+			Msg("setup token loaded from environment — loopback callers are also exempt")
+	case created:
 		logger.Warn().
 			Str("token", token).
-			Msg("first run detected — paste this setup token into the dashboard at /setup")
+			Msg("first run detected — paste this setup token into the dashboard at /setup, " +
+				"or open the wizard from localhost to skip it")
 	}
-	bootstrapCancel()
 
 	// Build the HTTP layer.
 	health := api.NewHealthHandler()

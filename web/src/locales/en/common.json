@@ -261,7 +261,7 @@
       "body": "Paste the setup token that was printed to the redivisor server log on first boot. It is generated once.",
       "label": "Setup token",
       "placeholder": "e.g. XeCLrcBrUQ0l-dG-2xTQXhIBYudH4oad",
-      "hint": "Lost it? Check the redivisor process logs, or delete the .dev directory and restart to mint a new one."
+      "hint": "The token is printed to the redivisor process logs on first boot. In a Docker / homelab setup you can inject it ahead of time via the REDIVISOR_SETUP_TOKEN environment variable, or just open the wizard from localhost to skip this step."
     },
     "preferences": {
       "title": "Defaults",

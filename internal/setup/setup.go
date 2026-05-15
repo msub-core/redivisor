@@ -102,12 +102,21 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 	return Status{Completed: true, CompletedAt: t}, nil
 }
 
-// EnsureToken returns a setup token, creating one if bootstrap has not
-// yet been completed AND no token exists. The plaintext token is
-// returned only on creation; subsequent calls (or a call after
-// completion) return an empty string and created=false, leaving the
-// caller to communicate that no setup is needed.
-func (s *Service) EnsureToken(ctx context.Context) (token string, created bool, err error) {
+// EnsureToken arranges for a setup token to exist when bootstrap is not
+// yet completed.
+//
+//   - preset != "": the caller (typically `redivisor serve` reading
+//     REDIVISOR_SETUP_TOKEN) is supplying the plaintext. We hash it and
+//     write it into settings, replacing whatever was there before so the
+//     env var is always the source of truth. created=false and token=""
+//     because the operator already knows the value.
+//   - preset == "" and no token row exists: mint a fresh random token
+//     and return it (created=true) so the caller can log it.
+//   - preset == "" and a token row exists: leave it alone — the
+//     operator may still be holding the original. created=false,
+//     token="".
+//   - bootstrap already completed: no-op.
+func (s *Service) EnsureToken(ctx context.Context, preset string) (token string, created bool, err error) {
 	status, err := s.Status(ctx)
 	if err != nil {
 		return "", false, err
@@ -116,8 +125,13 @@ func (s *Service) EnsureToken(ctx context.Context) (token string, created bool, 
 		return "", false, nil
 	}
 
-	// Token already issued earlier (e.g. previous boot)? Don't mint a
-	// new one — the operator may still be holding the original.
+	if preset != "" {
+		if err := s.writeTokenHash(ctx, hashToken(preset)); err != nil {
+			return "", false, err
+		}
+		return "", false, nil
+	}
+
 	if _, ok, err := s.readSetting(ctx, keyTokenHash); err != nil {
 		return "", false, err
 	} else if ok {
@@ -130,29 +144,33 @@ func (s *Service) EnsureToken(ctx context.Context) (token string, created bool, 
 	}
 	token = base64.RawURLEncoding.EncodeToString(tokenBytes)
 
-	now := s.now().UTC().Format(time.RFC3339Nano)
-	if _, err := s.db.ExecContext(ctx,
-		`INSERT INTO settings(key, value_json, updated_at) VALUES (?, ?, ?)`,
-		keyTokenHash, hashToken(token), now,
-	); err != nil {
-		return "", false, fmt.Errorf("setup: persist token hash: %w", err)
+	if err := s.writeTokenHash(ctx, hashToken(token)); err != nil {
+		return "", false, err
 	}
 	return token, true, nil
+}
+
+// writeTokenHash upserts the setup token hash setting.
+func (s *Service) writeTokenHash(ctx context.Context, hash string) error {
+	now := s.now().UTC().Format(time.RFC3339Nano)
+	if _, err := s.db.ExecContext(ctx,
+		`INSERT INTO settings(key, value_json, updated_at) VALUES (?, ?, ?)
+		 ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json,
+		                                updated_at = excluded.updated_at`,
+		keyTokenHash, hash, now,
+	); err != nil {
+		return fmt.Errorf("setup: persist token hash: %w", err)
+	}
+	return nil
 }
 
 // Complete validates the supplied token, creates the first admin
 // account, and marks bootstrap as completed in a single transaction.
 // Returns the new admin's ID.
 func (s *Service) Complete(ctx context.Context, token string, in users.NewUserInput) (string, error) {
-	// Always enforce admin for the first account regardless of caller
-	// input — there's nobody else to grant the role to. We override
-	// before Validate so a caller that left Role blank doesn't trip
-	// the "unknown role" check.
-	in.Role = users.RoleAdmin
-	if err := in.Validate(); err != nil {
-		return "", err
-	}
-
+	// Check status before the token: if bootstrap is already done the
+	// token row has been deleted, and we want the caller to learn
+	// that fact rather than a misleading "invalid token".
 	status, err := s.Status(ctx)
 	if err != nil {
 		return "", err
@@ -171,8 +189,39 @@ func (s *Service) Complete(ctx context.Context, token string, in users.NewUserIn
 	if subtle.ConstantTimeCompare([]byte(hashToken(token)), []byte(storedHash)) != 1 {
 		return "", ErrInvalidToken
 	}
+	return s.finish(ctx, in)
+}
 
-	// All checks pass; create the admin and mark completion atomically.
+// CompleteWithoutToken is the loopback / dev-convenience variant: it
+// skips the setup-token check on the assumption the caller has already
+// authorised the request out-of-band (e.g. the handler verified the
+// peer is on a loopback address). It still enforces "bootstrap not yet
+// completed" so a second call can't silently take over.
+func (s *Service) CompleteWithoutToken(ctx context.Context, in users.NewUserInput) (string, error) {
+	return s.finish(ctx, in)
+}
+
+// finish carries out the shared half of Complete / CompleteWithoutToken:
+// validate input, create the admin user, mark bootstrap completed, and
+// clear the setup-token row if one happens to be sitting around.
+func (s *Service) finish(ctx context.Context, in users.NewUserInput) (string, error) {
+	// Always enforce admin for the first account regardless of caller
+	// input — there's nobody else to grant the role to. We override
+	// before Validate so a caller that left Role blank doesn't trip
+	// the "unknown role" check.
+	in.Role = users.RoleAdmin
+	if err := in.Validate(); err != nil {
+		return "", err
+	}
+
+	status, err := s.Status(ctx)
+	if err != nil {
+		return "", err
+	}
+	if status.Completed {
+		return "", ErrAlreadyCompleted
+	}
+
 	// users.Create has its own bcrypt + INSERT internals — we wrap by
 	// running it first, then closing out the settings rows. If the user
 	// insert fails we leave the token in place so the operator can

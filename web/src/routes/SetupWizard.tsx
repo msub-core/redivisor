@@ -7,10 +7,13 @@ import { api, ApiError, type CompleteSetupRequest } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { SUPPORTED_LOCALES, type Locale } from '@/lib/i18n';
 
-// Step indices map 1:1 to the wizard's visible steps. Keeping them as
-// numeric constants avoids accidental "off-by-one in the stepper"
-// bugs.
-const STEP_COUNT = 4;
+// StepKey identifies each wizard panel. The visible step list is built
+// from this set dynamically — when the backend tells us the setup token
+// is not required (loopback / docker-compose access), the 'token' entry
+// is filtered out before render.
+type StepKey = 'token' | 'preferences' | 'master_key' | 'account';
+
+const ALL_STEPS: readonly StepKey[] = ['token', 'preferences', 'master_key', 'account'] as const;
 
 type WizardData = {
   token: string;
@@ -47,6 +50,24 @@ export function SetupWizard() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
+  // Drop the token step entirely when the backend says the request is
+  // exempt (loopback). While `setupTokenRequired` is undefined (first
+  // render before the status query resolves) we conservatively assume
+  // it's required so the wizard never silently skips it.
+  const steps = useMemo<StepKey[]>(
+    () =>
+      ALL_STEPS.filter(
+        (key) => key !== 'token' || auth.setupTokenRequired !== false,
+      ),
+    [auth.setupTokenRequired],
+  );
+  const stepCount = steps.length;
+  // steps is built from ALL_STEPS minus 'token', so it always has at
+  // least 'preferences'. The fallback keeps TypeScript honest about
+  // the index lookup.
+  const currentKey: StepKey =
+    steps[Math.min(step, stepCount) - 1] ?? steps[0] ?? 'preferences';
+
   // Once the wizard finishes the bootstrap state flips; the parent
   // router will swap us out. Until then, redirect immediately if a
   // session is already established (e.g. operator opened /setup
@@ -57,15 +78,21 @@ export function SetupWizard() {
     }
   }, [auth.bootstrapComplete, done, navigate]);
 
+  // Keep `step` within range when the step list shrinks mid-flow (e.g.
+  // the token step disappears after the status query resolves).
+  useEffect(() => {
+    if (step > stepCount) setStep(stepCount);
+  }, [step, stepCount]);
+
   const canAdvance = useMemo(() => {
-    switch (step) {
-      case 1:
+    switch (currentKey) {
+      case 'token':
         return data.token.trim().length > 0;
-      case 2:
+      case 'preferences':
         return true; // both fields have sensible defaults
-      case 3:
+      case 'master_key':
         return data.masterKeyAck;
-      case 4:
+      case 'account':
         return (
           data.displayName.trim().length > 0 &&
           /.+@.+\..+/.test(data.email.trim()) &&
@@ -74,18 +101,19 @@ export function SetupWizard() {
       default:
         return false;
     }
-  }, [step, data]);
+  }, [currentKey, data]);
 
   const update = (patch: Partial<WizardData>) => setData((d) => ({ ...d, ...patch }));
 
   const submit = async () => {
     setSubmitting(true);
     setSubmitError(null);
+    const trimmedToken = data.token.trim();
     const payload: CompleteSetupRequest = {
-      token: data.token.trim(),
       email: data.email.trim(),
       display_name: data.displayName.trim(),
       password: data.password,
+      ...(trimmedToken ? { token: trimmedToken } : {}),
       ...(data.locale ? { locale: data.locale } : {}),
       ...(data.timezone.trim() ? { timezone: data.timezone.trim() } : {}),
     };
@@ -131,16 +159,16 @@ export function SetupWizard() {
         <p className="mt-1 text-sm text-[var(--color-muted-fg)]">{t('setup.subtitle')}</p>
       </header>
 
-      <Stepper current={step} />
+      <Stepper steps={steps} current={step} />
 
       {done ? (
         <DonePanel onSkip={() => navigate('/login', { replace: true })} />
       ) : (
         <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-sm">
-          {step === 1 && <TokenStep data={data} update={update} />}
-          {step === 2 && <PreferencesStep data={data} update={update} />}
-          {step === 3 && <MasterKeyStep data={data} update={update} />}
-          {step === 4 && <AccountStep data={data} update={update} />}
+          {currentKey === 'token' && <TokenStep data={data} update={update} />}
+          {currentKey === 'preferences' && <PreferencesStep data={data} update={update} />}
+          {currentKey === 'master_key' && <MasterKeyStep data={data} update={update} />}
+          {currentKey === 'account' && <AccountStep data={data} update={update} />}
 
           {submitError && (
             <p className="mt-4 text-sm text-[var(--color-danger)]" role="alert">
@@ -157,10 +185,10 @@ export function SetupWizard() {
             >
               {t('common.back')}
             </button>
-            {step < STEP_COUNT ? (
+            {step < stepCount ? (
               <button
                 type="button"
-                onClick={() => setStep((s) => Math.min(STEP_COUNT, s + 1))}
+                onClick={() => setStep((s) => Math.min(stepCount, s + 1))}
                 disabled={!canAdvance || submitting}
                 className="rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)] transition-colors enabled:hover:opacity-90 disabled:opacity-50"
               >
@@ -185,14 +213,9 @@ export function SetupWizard() {
 
 // --- step components -------------------------------------------------
 
-function Stepper({ current }: { current: number }) {
+function Stepper({ steps, current }: { steps: readonly StepKey[]; current: number }) {
   const { t } = useTranslation();
-  const titles = [
-    t('setup.steps.token'),
-    t('setup.steps.preferences'),
-    t('setup.steps.master_key'),
-    t('setup.steps.account'),
-  ];
+  const titles = steps.map((k) => t(`setup.steps.${k}`));
   return (
     <ol className="flex items-center gap-2 text-xs text-[var(--color-muted-fg)]">
       {titles.map((label, i) => {

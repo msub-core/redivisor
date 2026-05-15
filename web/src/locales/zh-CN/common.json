@@ -261,7 +261,7 @@
       "body": "请将首次启动时打印在 redivisor 服务端日志中的 setup token 粘贴到下方。该令牌只生成一次。",
       "label": "Setup token",
       "placeholder": "例如:XeCLrcBrUQ0l-dG-2xTQXhIBYudH4oad",
-      "hint": "丢失了?请查看 redivisor 进程日志,或删除 .dev 目录后重启以重新生成。"
+      "hint": "首次启动时会在 redivisor 进程日志中打印该令牌。Docker / 家庭服务器场景下可通过 REDIVISOR_SETUP_TOKEN 环境变量提前注入,或直接从 localhost 打开向导即可跳过此步骤。"
     },
     "preferences": {
       "title": "默认设置",

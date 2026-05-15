@@ -261,7 +261,7 @@
       "body": "서버 콘솔 로그에 출력된 setup token을 그대로 붙여넣어 주세요. 첫 부팅 시 한 번만 발급됩니다.",
       "label": "Setup token",
       "placeholder": "예: XeCLrcBrUQ0l-dG-2xTQXhIBYudH4oad",
-      "hint": "토큰을 잃어버린 경우 redivisor 프로세스의 로그(또는 .dev/master.key가 있는 .dev 폴더 삭제 후 재시작)에서 다시 확인할 수 있습니다."
+      "hint": "토큰은 redivisor 프로세스의 로그에서 확인할 수 있습니다. Docker/홈서버 환경에서는 REDIVISOR_SETUP_TOKEN 환경 변수로 미리 주입하거나 localhost에서 접속하면 이 단계가 생략됩니다."
     },
     "preferences": {
       "title": "기본 설정",

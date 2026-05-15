@@ -20,6 +20,11 @@ import {
 // have to wire several queries by hand.
 export interface AuthState {
   bootstrapComplete: boolean | undefined;
+  /**
+   * Whether the setup wizard must collect the bootstrap token from the
+   * operator. Undefined until the first /setup/status response lands.
+   */
+  setupTokenRequired: boolean | undefined;
   user: CurrentUser | null;
   isLoading: boolean;
   refresh: () => Promise<void>;
@@ -85,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthState>(() => {
     return {
       bootstrapComplete: setupQuery.data?.completed,
+      setupTokenRequired: setupQuery.data?.token_required,
       user: meQuery.data ?? null,
       isLoading: setupQuery.isPending || (setupQuery.data?.completed === true && meQuery.isPending),
       refresh,
@@ -93,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [
     setupQuery.data?.completed,
+    setupQuery.data?.token_required,
     setupQuery.isPending,
     meQuery.data,
     meQuery.isPending,

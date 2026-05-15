@@ -44,7 +44,7 @@ func TestEnsureTokenIssuesOnce(t *testing.T) {
 	ctx := context.Background()
 	svc := newTestService(t)
 
-	token, created, err := svc.EnsureToken(ctx)
+	token, created, err := svc.EnsureToken(ctx, "")
 	if err != nil {
 		t.Fatalf("EnsureToken: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestEnsureTokenIssuesOnce(t *testing.T) {
 
 	// A second call must not mint a new token — operator might still
 	// be holding the first one.
-	token2, created2, err := svc.EnsureToken(ctx)
+	token2, created2, err := svc.EnsureToken(ctx, "")
 	if err != nil {
 		t.Fatalf("EnsureToken (again): %v", err)
 	}
@@ -68,7 +68,7 @@ func TestCompleteHappyPath(t *testing.T) {
 	ctx := context.Background()
 	svc := newTestService(t)
 
-	token, _, err := svc.EnsureToken(ctx)
+	token, _, err := svc.EnsureToken(ctx, "")
 	if err != nil {
 		t.Fatalf("EnsureToken: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestCompleteRejectsWrongToken(t *testing.T) {
 	ctx := context.Background()
 	svc := newTestService(t)
 
-	if _, _, err := svc.EnsureToken(ctx); err != nil {
+	if _, _, err := svc.EnsureToken(ctx, ""); err != nil {
 		t.Fatalf("EnsureToken: %v", err)
 	}
 
@@ -146,7 +146,7 @@ func TestCompleteValidatesUserInput(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	svc := newTestService(t)
-	token, _, _ := svc.EnsureToken(ctx)
+	token, _, _ := svc.EnsureToken(ctx, "")
 
 	_, err := svc.Complete(ctx, token, users.NewUserInput{
 		Email: "not-an-email", DisplayName: "X",
@@ -161,7 +161,7 @@ func TestCompleteForcesAdminRole(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	svc := newTestService(t)
-	token, _, _ := svc.EnsureToken(ctx)
+	token, _, _ := svc.EnsureToken(ctx, "")
 
 	id, err := svc.Complete(ctx, token, users.NewUserInput{
 		Email: "viewer@example.com", DisplayName: "Viewer",
@@ -185,7 +185,7 @@ func TestEnsureTokenAfterCompletionIsNoOp(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	svc := newTestService(t)
-	token, _, _ := svc.EnsureToken(ctx)
+	token, _, _ := svc.EnsureToken(ctx, "")
 	if _, err := svc.Complete(ctx, token, users.NewUserInput{
 		Email: "admin@example.com", DisplayName: "A",
 		Password: "longenoughpassword", Role: users.RoleAdmin,
@@ -193,12 +193,97 @@ func TestEnsureTokenAfterCompletionIsNoOp(t *testing.T) {
 		t.Fatalf("Complete: %v", err)
 	}
 
-	t2, created, err := svc.EnsureToken(ctx)
+	t2, created, err := svc.EnsureToken(ctx, "")
 	if err != nil {
 		t.Fatalf("EnsureToken: %v", err)
 	}
 	if created || t2 != "" {
 		t.Fatalf("expected no token after completion, got created=%v token=%q", created, t2)
+	}
+}
+
+func TestEnsureTokenWithPresetSeedsHash(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	svc := newTestService(t)
+
+	const preset = "from-env-token"
+	token, created, err := svc.EnsureToken(ctx, preset)
+	if err != nil {
+		t.Fatalf("EnsureToken: %v", err)
+	}
+	if created || token != "" {
+		t.Fatalf("preset path must not surface a plaintext token "+
+			"(created=%v token=%q)", created, token)
+	}
+
+	// The preset is now the valid completion token.
+	if _, err := svc.Complete(ctx, preset, users.NewUserInput{
+		Email: "a@b.co", DisplayName: "A",
+		Password: "longenoughpassword", Role: users.RoleAdmin,
+	}); err != nil {
+		t.Fatalf("Complete with preset: %v", err)
+	}
+}
+
+func TestEnsureTokenPresetOverridesPreviousMint(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	svc := newTestService(t)
+
+	// First boot without env → a random token is minted.
+	random, _, err := svc.EnsureToken(ctx, "")
+	if err != nil {
+		t.Fatalf("EnsureToken (random): %v", err)
+	}
+	if random == "" {
+		t.Fatal("expected a random token")
+	}
+
+	// Operator sets REDIVISOR_SETUP_TOKEN and restarts. The env value
+	// is now the source of truth — the random token must not work.
+	if _, _, err := svc.EnsureToken(ctx, "envtoken"); err != nil {
+		t.Fatalf("EnsureToken (preset): %v", err)
+	}
+	if _, err := svc.Complete(ctx, random, users.NewUserInput{
+		Email: "a@b.co", DisplayName: "A",
+		Password: "longenoughpassword", Role: users.RoleAdmin,
+	}); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("old random token should now be rejected, got %v", err)
+	}
+	if _, err := svc.Complete(ctx, "envtoken", users.NewUserInput{
+		Email: "a@b.co", DisplayName: "A",
+		Password: "longenoughpassword", Role: users.RoleAdmin,
+	}); err != nil {
+		t.Fatalf("Complete with env token: %v", err)
+	}
+}
+
+func TestCompleteWithoutToken(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	svc := newTestService(t)
+
+	// CompleteWithoutToken bypasses the token check, but everything
+	// else (admin-role enforcement, validation, bootstrap-completed
+	// guard) must still apply.
+	id, err := svc.CompleteWithoutToken(ctx, users.NewUserInput{
+		Email: "admin@example.com", DisplayName: "Admin",
+		Password: "longenoughpassword",
+	})
+	if err != nil {
+		t.Fatalf("CompleteWithoutToken: %v", err)
+	}
+	if id == "" {
+		t.Fatal("empty user id")
+	}
+
+	// Second call should fail with ErrAlreadyCompleted.
+	if _, err := svc.CompleteWithoutToken(ctx, users.NewUserInput{
+		Email: "x@example.com", DisplayName: "X",
+		Password: "longenoughpassword",
+	}); !errors.Is(err, ErrAlreadyCompleted) {
+		t.Fatalf("expected ErrAlreadyCompleted, got %v", err)
 	}
 }
 
@@ -221,7 +306,7 @@ func TestClockAndRandOverrides(t *testing.T) {
 	svc := NewService(s.DB(), users.NewRepository(s.DB()),
 		WithClock(func() time.Time { return fixedNow }),
 	)
-	token, _, _ := svc.EnsureToken(ctx)
+	token, _, _ := svc.EnsureToken(ctx, "")
 	if _, err := svc.Complete(ctx, token, users.NewUserInput{
 		Email: "admin@example.com", DisplayName: "A",
 		Password: "longenoughpassword", Role: users.RoleAdmin,

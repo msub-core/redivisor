@@ -86,10 +86,18 @@ export async function apiFetch<T>(path: string, opts: FetchOptions = {}): Promis
 
 export interface SetupStatus {
   completed: boolean;
+  /**
+   * Whether the caller must provide the setup token to complete the
+   * wizard. The backend returns false when the request originates from
+   * a loopback address — operators running redivisor locally don't
+   * need to copy the token out of the server log.
+   */
+  token_required: boolean;
 }
 
 export interface CompleteSetupRequest {
-  token: string;
+  /** Optional when `SetupStatus.token_required` is false. */
+  token?: string;
   email: string;
   display_name: string;
   password: string;

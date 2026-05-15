@@ -34,6 +34,12 @@ func (h *SetupHandler) Routes() chi.Router {
 
 type setupStatusDTO struct {
 	Completed bool `json:"completed"`
+	// TokenRequired is true when the caller must supply the setup
+	// token to complete the wizard. Loopback callers are exempt — the
+	// dashboard uses this flag to hide the "paste the token" step
+	// when redivisor is being administered locally (the common docker
+	// / homelab case).
+	TokenRequired bool `json:"token_required"`
 }
 
 type completeSetupRequest struct {
@@ -55,7 +61,10 @@ func (h *SetupHandler) status(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, http.StatusInternalServerError, "internal_error", err.Error())
 		return
 	}
-	WriteJSON(w, r, http.StatusOK, setupStatusDTO{Completed: st.Completed})
+	WriteJSON(w, r, http.StatusOK, setupStatusDTO{
+		Completed:     st.Completed,
+		TokenRequired: !isLoopback(r.RemoteAddr),
+	})
 }
 
 func (h *SetupHandler) complete(w http.ResponseWriter, r *http.Request) {
@@ -64,20 +73,33 @@ func (h *SetupHandler) complete(w http.ResponseWriter, r *http.Request) {
 		writeDecodeError(w, r, err)
 		return
 	}
-	if req.Token == "" {
-		WriteValidationError(w, r, "invalid setup payload", map[string]string{
-			"token": "is required",
-		})
-		return
-	}
 
-	userID, err := h.svc.Complete(r.Context(), req.Token, users.NewUserInput{
+	in := users.NewUserInput{
 		Email:       req.Email,
 		DisplayName: req.DisplayName,
 		Password:    req.Password,
 		Locale:      req.Locale,
 		Timezone:    req.Timezone,
-	})
+	}
+
+	// Loopback callers don't need to supply the setup token — they
+	// already had filesystem-level access to launch the process. For
+	// everyone else the token is still mandatory.
+	var (
+		userID string
+		err    error
+	)
+	switch {
+	case req.Token != "":
+		userID, err = h.svc.Complete(r.Context(), req.Token, in)
+	case isLoopback(r.RemoteAddr):
+		userID, err = h.svc.CompleteWithoutToken(r.Context(), in)
+	default:
+		WriteValidationError(w, r, "invalid setup payload", map[string]string{
+			"token": "is required",
+		})
+		return
+	}
 	switch {
 	case errors.Is(err, setup.ErrAlreadyCompleted):
 		WriteError(w, r, http.StatusConflict, "already_completed",
