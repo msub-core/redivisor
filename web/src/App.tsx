@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { ReactElement } from 'react';
 
 import { AppShell } from '@/components/AppShell';
+import { BackupDetailPage } from '@/routes/BackupDetailPage';
 import { BackupsPage } from '@/routes/BackupsPage';
 import { HomePage } from '@/routes/HomePage';
 import { InstanceDetailPage } from '@/routes/InstanceDetailPage';
@@ -51,6 +52,7 @@ function AppRoutes() {
           <Route path="instances" element={<InstancesPage />} />
           <Route path="instances/:id" element={<InstanceDetailPage />} />
           <Route path="backups" element={<BackupsPage />} />
+          <Route path="backups/:id" element={<BackupDetailPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
