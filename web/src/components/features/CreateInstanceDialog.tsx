@@ -2,6 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Button } from '@/components/ui/Button';
+import { Field } from '@/components/ui/Field';
+import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { api, ApiError, type CreateInstanceRequest, type Instance } from '@/lib/api';
 
@@ -110,13 +113,12 @@ export function CreateInstanceDialog({ open, onClose, onCreated }: Props) {
           label={t('instances.create.fields.name')}
           hint={t('instances.create.fields.name_hint')}
         >
-          <input
+          <Input
             required
             autoFocus
+            autoComplete="off"
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
-            className={inputClass}
-            autoComplete="off"
           />
         </Field>
 
@@ -124,35 +126,32 @@ export function CreateInstanceDialog({ open, onClose, onCreated }: Props) {
           label={t('instances.create.fields.addr')}
           hint={t('instances.create.fields.addr_hint')}
         >
-          <input
+          <Input
             required
-            value={form.addr}
-            onChange={(e) => setForm({ ...form, addr: e.target.value })}
-            className={inputClass}
             autoComplete="off"
             placeholder="127.0.0.1:6379"
+            value={form.addr}
+            onChange={(e) => setForm({ ...form, addr: e.target.value })}
           />
         </Field>
 
         <div className="grid grid-cols-2 gap-4">
           <Field label={t('instances.create.fields.db')}>
-            <input
+            <Input
               type="number"
               min={0}
               value={form.db}
               onChange={(e) => setForm({ ...form, db: e.target.value })}
-              className={inputClass}
             />
           </Field>
           <Field
             label={t('instances.create.fields.username')}
             hint={t('instances.create.fields.username_hint')}
           >
-            <input
+            <Input
+              autoComplete="off"
               value={form.username}
               onChange={(e) => setForm({ ...form, username: e.target.value })}
-              className={inputClass}
-              autoComplete="off"
             />
           </Field>
         </div>
@@ -161,12 +160,11 @@ export function CreateInstanceDialog({ open, onClose, onCreated }: Props) {
           label={t('instances.create.fields.password')}
           hint={t('instances.create.fields.password_hint')}
         >
-          <input
+          <Input
             type="password"
+            autoComplete="new-password"
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
-            className={inputClass}
-            autoComplete="new-password"
           />
         </Field>
 
@@ -174,12 +172,11 @@ export function CreateInstanceDialog({ open, onClose, onCreated }: Props) {
           label={t('instances.create.fields.tags')}
           hint={t('instances.create.fields.tags_hint')}
         >
-          <input
-            value={form.tags}
-            onChange={(e) => setForm({ ...form, tags: e.target.value })}
-            className={inputClass}
+          <Input
             autoComplete="off"
             placeholder="prod, cache"
+            value={form.tags}
+            onChange={(e) => setForm({ ...form, tags: e.target.value })}
           />
         </Field>
 
@@ -190,44 +187,14 @@ export function CreateInstanceDialog({ open, onClose, onCreated }: Props) {
         )}
 
         <div className="mt-2 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={close}
-            disabled={mutation.isPending}
-            className="rounded-md border border-[var(--color-border)] bg-transparent px-4 py-2 text-sm text-[var(--color-app-fg)] enabled:hover:bg-[var(--color-muted)] disabled:opacity-50"
-          >
+          <Button type="button" variant="secondary" onClick={close} disabled={mutation.isPending}>
             {t('common.cancel')}
-          </button>
-          <button
-            type="submit"
-            disabled={mutation.isPending}
-            className="rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)] transition-opacity enabled:hover:opacity-90 disabled:opacity-50"
-          >
+          </Button>
+          <Button type="submit" loading={mutation.isPending}>
             {mutation.isPending ? t('instances.create.submitting') : t('instances.create.submit')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
-  );
-}
-
-const inputClass =
-  'w-full rounded-md border border-[var(--color-border)] bg-[var(--color-app)] px-3 py-2 text-sm text-[var(--color-app-fg)] focus:border-[var(--color-accent)] focus:outline-none';
-
-function Field({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="flex flex-col gap-1.5 text-sm">
-      <span className="text-[var(--color-muted-fg)]">{label}</span>
-      {children}
-      {hint && <span className="text-xs text-[var(--color-muted-fg)]">{hint}</span>}
-    </label>
   );
 }

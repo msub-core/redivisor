@@ -3,6 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { LocaleSwitcher } from '@/components/features/LocaleSwitcher';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Field } from '@/components/ui/Field';
+import { Input } from '@/components/ui/Input';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
@@ -47,51 +51,42 @@ export function LoginPage() {
         </div>
         <p className="mt-1 text-sm text-[var(--color-muted-fg)]">{t('login.subtitle')}</p>
 
-        <form
-          onSubmit={handleSubmit}
-          className="mt-6 flex flex-col gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-sm"
-        >
-          <h2 className="text-base font-semibold">{t('login.title')}</h2>
+        <Card className="mt-6">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <h2 className="text-base font-semibold">{t('login.title')}</h2>
 
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="text-[var(--color-muted-fg)]">{t('login.email')}</span>
-            <input
-              type="email"
-              required
-              autoFocus
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-app)] px-3 py-2 text-sm text-[var(--color-app-fg)] focus:border-[var(--color-accent)] focus:outline-none"
-            />
-          </label>
+            <Field label={t('login.email')}>
+              <Input
+                type="email"
+                required
+                autoFocus
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </Field>
 
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="text-[var(--color-muted-fg)]">{t('login.password')}</span>
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-app)] px-3 py-2 text-sm text-[var(--color-app-fg)] focus:border-[var(--color-accent)] focus:outline-none"
-            />
-          </label>
+            <Field label={t('login.password')}>
+              <Input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Field>
 
-          {error && (
-            <p className="text-sm text-[var(--color-danger)]" role="alert">
-              {error}
-            </p>
-          )}
+            {error && (
+              <p className="text-sm text-[var(--color-danger)]" role="alert">
+                {error}
+              </p>
+            )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="mt-2 rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)] transition-opacity enabled:hover:opacity-90 disabled:opacity-50"
-          >
-            {submitting ? t('login.submitting') : t('login.submit')}
-          </button>
-        </form>
+            <Button type="submit" loading={submitting} className="mt-2 w-full">
+              {submitting ? t('login.submitting') : t('login.submit')}
+            </Button>
+          </form>
+        </Card>
       </div>
     </div>
   );

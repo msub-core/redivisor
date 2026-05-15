@@ -2,6 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Button } from '@/components/ui/Button';
+import { Field } from '@/components/ui/Field';
+import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { api, ApiError } from '@/lib/api';
 
@@ -63,19 +66,17 @@ export function DeleteInstanceDialog({ open, onClose, onDeleted, instance }: Pro
       </p>
 
       <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3">
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-[var(--color-muted-fg)]">
-            {t('instances.detail.delete.confirm_input')}
-          </span>
-          <input
+        <Field label={t('instances.detail.delete.confirm_input')}>
+          <Input
             autoFocus
+            autoComplete="off"
+            variant="danger"
+            className="font-mono"
+            placeholder={instance.name}
             value={confirmName}
             onChange={(e) => setConfirmName(e.target.value)}
-            placeholder={instance.name}
-            className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-app)] px-3 py-2 font-mono text-sm text-[var(--color-app-fg)] focus:border-[var(--color-danger)] focus:outline-none"
-            autoComplete="off"
           />
-        </label>
+        </Field>
 
         {error && (
           <p className="text-sm text-[var(--color-danger)]" role="alert">
@@ -84,23 +85,14 @@ export function DeleteInstanceDialog({ open, onClose, onDeleted, instance }: Pro
         )}
 
         <div className="mt-2 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={close}
-            disabled={mutation.isPending}
-            className="rounded-md border border-[var(--color-border)] bg-transparent px-4 py-2 text-sm text-[var(--color-app-fg)] enabled:hover:bg-[var(--color-muted)] disabled:opacity-50"
-          >
+          <Button type="button" variant="secondary" onClick={close} disabled={mutation.isPending}>
             {t('common.cancel')}
-          </button>
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className="rounded-md bg-[var(--color-danger)] px-4 py-2 text-sm font-medium text-white transition-opacity enabled:hover:opacity-90 disabled:opacity-50"
-          >
+          </Button>
+          <Button type="submit" variant="danger" disabled={!canSubmit} loading={mutation.isPending}>
             {mutation.isPending
               ? t('instances.detail.delete.submitting')
               : t('instances.detail.delete.submit')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { TimezonePicker } from '@/components/features/TimezonePicker';
+import { Button } from '@/components/ui/Button';
 import { api, ApiError, type CompleteSetupRequest } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { type Locale, SUPPORTED_LOCALES } from '@/lib/i18n';
@@ -173,32 +174,24 @@ export function SetupWizard() {
           )}
 
           <div className="mt-6 flex items-center justify-between">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={() => setStep((s) => Math.max(1, s - 1))}
               disabled={step === 1 || submitting}
-              className="rounded-md border border-[var(--color-border)] bg-transparent px-4 py-2 text-sm text-[var(--color-app-fg)] transition-colors enabled:hover:bg-[var(--color-muted)] disabled:opacity-50"
             >
               {t('common.back')}
-            </button>
+            </Button>
             {step < stepCount ? (
-              <button
-                type="button"
+              <Button
                 onClick={() => setStep((s) => Math.min(stepCount, s + 1))}
                 disabled={!canAdvance || submitting}
-                className="rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)] transition-colors enabled:hover:opacity-90 disabled:opacity-50"
               >
                 {t('common.next')}
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
-                onClick={submit}
-                disabled={!canAdvance || submitting}
-                className="rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)] transition-colors enabled:hover:opacity-90 disabled:opacity-50"
-              >
+              <Button onClick={submit} disabled={!canAdvance} loading={submitting}>
                 {submitting ? t('setup.account.submitting') : t('common.submit')}
-              </button>
+              </Button>
             )}
           </div>
         </section>
@@ -389,13 +382,9 @@ function DonePanel({ onSkip }: { onSkip: () => void }) {
     <section className="rounded-xl border border-[var(--color-success)]/40 bg-[var(--color-surface)] p-6 shadow-sm">
       <h2 className="text-lg font-semibold">{t('setup.done.title')}</h2>
       <p className="mt-2 text-sm text-[var(--color-muted-fg)]">{t('setup.done.body')}</p>
-      <button
-        type="button"
-        onClick={onSkip}
-        className="mt-4 rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)]"
-      >
+      <Button onClick={onSkip} className="mt-4">
         {t('setup.done.manual')}
-      </button>
+      </Button>
     </section>
   );
 }
