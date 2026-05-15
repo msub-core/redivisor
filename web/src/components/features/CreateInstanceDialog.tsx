@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
-import { api, type CreateInstanceRequest, type Instance } from '@/lib/api';
+import { api, type CreateInstanceRequest, type Instance, qk } from '@/lib/api';
 import { applyApiErrors } from '@/lib/forms/applyApiErrors';
 import { fieldError } from '@/lib/forms/fieldError';
 import { useZodForm } from '@/lib/forms/useZodForm';
@@ -51,7 +51,7 @@ export function CreateInstanceDialog({ open, onClose, onCreated }: Props) {
   const mutation = useMutation({
     mutationFn: api.instances.create,
     onSuccess: (inst) => {
-      void queryClient.invalidateQueries({ queryKey: ['instances'] });
+      void queryClient.invalidateQueries({ queryKey: qk.instances.all() });
       onCreated(inst);
       form.reset();
     },

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
-import { api } from '@/lib/api';
+import { api, qk } from '@/lib/api';
 import { applyApiErrors } from '@/lib/forms/applyApiErrors';
 import { fieldError } from '@/lib/forms/fieldError';
 import { useZodForm } from '@/lib/forms/useZodForm';
@@ -36,7 +36,7 @@ export function DeleteInstanceDialog({ open, onClose, onDeleted, instance }: Pro
   const mutation = useMutation({
     mutationFn: () => api.instances.remove(instance.id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['instances'] });
+      void queryClient.invalidateQueries({ queryKey: qk.instances.all() });
       onDeleted();
       form.reset();
     },

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 
 import { DeleteInstanceDialog } from '@/components/features/DeleteInstanceDialog';
-import { api, ApiError, type BackupRunResult, type Instance, type PingResult } from '@/lib/api';
+import { api, ApiError, type BackupRunResult, type Instance, type PingResult, qk } from '@/lib/api';
 import { formatBytes } from '@/lib/format';
 
 export function InstanceDetailPage() {
@@ -17,7 +17,7 @@ export function InstanceDetailPage() {
   const [showDelete, setShowDelete] = useState(false);
 
   const detail = useQuery<Instance, ApiError>({
-    queryKey: ['instances', id],
+    queryKey: qk.instances.detail(id),
     queryFn: () => api.instances.get(id),
     enabled: id.length > 0,
   });
@@ -29,7 +29,7 @@ export function InstanceDetailPage() {
   const backup = useMutation({
     mutationFn: () => api.backups.runForInstance(id, { triggered_by: 'web' }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['backups'] });
+      void queryClient.invalidateQueries({ queryKey: qk.backups.all() });
     },
   });
 

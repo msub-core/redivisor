@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useCallback, useContext, useMemo } from 'react';
 
-import { api, ApiError, type CurrentUser, type LoginRequest } from '@/lib/api';
+import { api, ApiError, type CurrentUser, type LoginRequest, qk } from '@/lib/api';
 
 // AuthState bundles the dashboard-wide auth view. We expose three
 // loadable signals: bootstrap status, the current user, and the helpers
@@ -30,13 +30,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
 
   const setupQuery = useQuery({
-    queryKey: ['setup', 'status'],
+    queryKey: qk.setup.status(),
     queryFn: api.setup.status,
     staleTime: 60_000,
   });
 
   const meQuery = useQuery({
-    queryKey: ['auth', 'me'],
+    queryKey: qk.auth.me(),
     queryFn: async (): Promise<CurrentUser | null> => {
       try {
         return await api.auth.me();
@@ -58,21 +58,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loginMutation = useMutation({
     mutationFn: (body: LoginRequest) => api.auth.login(body),
     onSuccess: (user) => {
-      queryClient.setQueryData(['auth', 'me'], user);
+      queryClient.setQueryData(qk.auth.me(), user);
     },
   });
 
   const logoutMutation = useMutation({
     mutationFn: api.auth.logout,
     onSuccess: () => {
-      queryClient.setQueryData(['auth', 'me'], null);
+      queryClient.setQueryData(qk.auth.me(), null);
     },
   });
 
   const refresh = useCallback(async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['setup', 'status'] }),
-      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
+      queryClient.invalidateQueries({ queryKey: qk.setup.status() }),
+      queryClient.invalidateQueries({ queryKey: qk.auth.me() }),
     ]);
   }, [queryClient]);
 

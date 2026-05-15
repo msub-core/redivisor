@@ -4,7 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useParams } from 'react-router-dom';
 
 import { BackupStatusChip } from '@/components/features/BackupStatusChip';
-import { api, type ApiError, type BackupArtifact, type BackupRun, type Instance } from '@/lib/api';
+import {
+  api,
+  type ApiError,
+  type BackupArtifact,
+  type BackupRun,
+  type Instance,
+  qk,
+} from '@/lib/api';
 import { formatBytes, formatDuration } from '@/lib/format';
 
 export function BackupDetailPage() {
@@ -12,7 +19,7 @@ export function BackupDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
 
   const run = useQuery<BackupRun, ApiError>({
-    queryKey: ['backups', id],
+    queryKey: qk.backups.detail(id),
     queryFn: () => api.backups.get(id),
     enabled: id.length > 0,
     // Auto-refresh while the run is in-flight so the dashboard
@@ -24,7 +31,7 @@ export function BackupDetailPage() {
   });
 
   const instance = useQuery<Instance, ApiError>({
-    queryKey: ['instances', run.data?.instance_id ?? ''],
+    queryKey: qk.instances.detail(run.data?.instance_id ?? ''),
     queryFn: () => api.instances.get(run.data!.instance_id),
     enabled: !!run.data?.instance_id,
   });

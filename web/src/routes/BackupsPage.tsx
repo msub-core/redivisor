@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { BackupStatusChip } from '@/components/features/BackupStatusChip';
-import { api, type ApiError, type BackupRun, type Instance } from '@/lib/api';
+import { api, type ApiError, type BackupRun, type Instance, qk } from '@/lib/api';
 import { formatBytes, formatDuration } from '@/lib/format';
 
 export function BackupsPage() {
@@ -13,12 +13,12 @@ export function BackupsPage() {
   const instanceFilter = searchParams.get('instance') ?? '';
 
   const instancesQuery = useQuery<Instance[], ApiError>({
-    queryKey: ['instances'],
+    queryKey: qk.instances.list(),
     queryFn: api.instances.list,
   });
 
   const runsQuery = useQuery<BackupRun[], ApiError>({
-    queryKey: ['backups', { instance: instanceFilter }],
+    queryKey: qk.backups.list(instanceFilter ? { instance: instanceFilter } : undefined),
     queryFn: () => api.backups.list(instanceFilter ? { instance: instanceFilter } : undefined),
   });
 

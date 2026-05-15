@@ -4,14 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { CreateInstanceDialog } from '@/components/features/CreateInstanceDialog';
-import { api, type ApiError, type Instance } from '@/lib/api';
+import { api, type ApiError, type Instance, qk } from '@/lib/api';
 
 export function InstancesPage() {
   const { t } = useTranslation();
   const [showCreate, setShowCreate] = useState(false);
 
   const { data, error, isPending, refetch, isFetching } = useQuery<Instance[], ApiError>({
-    queryKey: ['instances'],
+    queryKey: qk.instances.list(),
     queryFn: api.instances.list,
   });
 

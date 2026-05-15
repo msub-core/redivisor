@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { api, type ApiError, type VersionInfo } from '@/lib/api';
+import { api, type ApiError, qk, type VersionInfo } from '@/lib/api';
 
 export function HomePage() {
   const { t } = useTranslation();
   const { data, error, isLoading } = useQuery<VersionInfo, ApiError>({
-    queryKey: ['version'],
+    queryKey: qk.version(),
     queryFn: api.version,
   });
 
