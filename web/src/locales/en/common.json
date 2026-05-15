@@ -1,0 +1,42 @@
+{
+  "app": {
+    "name": "Redivisor",
+    "tagline": "Self-hosted Redis management dashboard"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "instances": "Instances",
+    "backups": "Backups"
+  },
+  "home": {
+    "title": "Getting started",
+    "subtitle": "The Redivisor dashboard is connected to your server.",
+    "version": {
+      "loading": "Loading version info...",
+      "error": "Cannot reach the server."
+    },
+    "fields": {
+      "version": "Version",
+      "commit": "Commit",
+      "build_date": "Built",
+      "go_version": "Go",
+      "platform": "Platform"
+    },
+    "next": {
+      "title": "Next steps",
+      "body": "Register a Redis instance from the left menu, then run a backup."
+    }
+  },
+  "language": {
+    "label": "Language",
+    "ko": "한국어",
+    "en": "English",
+    "zh-CN": "简体中文"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  }
+}

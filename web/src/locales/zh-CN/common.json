@@ -1,0 +1,42 @@
+{
+  "app": {
+    "name": "Redivisor",
+    "tagline": "自托管 Redis 管理仪表板"
+  },
+  "nav": {
+    "dashboard": "仪表板",
+    "instances": "实例",
+    "backups": "备份"
+  },
+  "home": {
+    "title": "开始使用",
+    "subtitle": "Redivisor 仪表板已连接到服务器。",
+    "version": {
+      "loading": "正在加载版本信息……",
+      "error": "无法连接到服务器。"
+    },
+    "fields": {
+      "version": "版本",
+      "commit": "提交",
+      "build_date": "构建时间",
+      "go_version": "Go",
+      "platform": "平台"
+    },
+    "next": {
+      "title": "后续步骤",
+      "body": "在左侧菜单中注册实例,然后执行备份。"
+    }
+  },
+  "language": {
+    "label": "语言",
+    "ko": "한국어",
+    "en": "English",
+    "zh-CN": "简体中文"
+  },
+  "theme": {
+    "label": "主题",
+    "light": "浅色",
+    "dark": "深色",
+    "system": "跟随系统"
+  }
+}

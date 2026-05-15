@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+
+/* Design tokens for the redivisor dashboard.
+ *
+ * Tailwind v4 uses CSS-first config: we declare custom colours under
+ * @theme so utilities like bg-app, text-app, bg-surface, text-muted
+ * are generated automatically. Dark mode toggles via the .dark class
+ * on <html>; tokens use the prefers-color-scheme media query for the
+ * initial value and the .dark override for the explicit switch. */
+
+@theme {
+  --color-app: hsl(220 14% 98%);
+  --color-app-fg: hsl(220 30% 12%);
+  --color-surface: hsl(0 0% 100%);
+  --color-surface-fg: hsl(220 30% 12%);
+  --color-muted: hsl(220 12% 92%);
+  --color-muted-fg: hsl(220 12% 38%);
+  --color-border: hsl(220 16% 86%);
+
+  --color-accent: hsl(220 90% 56%);
+  --color-accent-fg: hsl(0 0% 100%);
+
+  --color-success: hsl(145 65% 42%);
+  --color-warning: hsl(38 92% 50%);
+  --color-danger: hsl(0 75% 55%);
+
+  --font-sans: 'Inter', 'SF Pro Text', system-ui, -apple-system, 'Pretendard',
+    'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, monospace;
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) {
+      --color-app: hsl(220 30% 8%);
+      --color-app-fg: hsl(220 14% 92%);
+      --color-surface: hsl(220 30% 12%);
+      --color-surface-fg: hsl(220 14% 92%);
+      --color-muted: hsl(220 18% 22%);
+      --color-muted-fg: hsl(220 14% 68%);
+      --color-border: hsl(220 18% 28%);
+      --color-accent: hsl(220 95% 70%);
+      --color-accent-fg: hsl(220 35% 10%);
+    }
+  }
+
+  :root.dark {
+    --color-app: hsl(220 30% 8%);
+    --color-app-fg: hsl(220 14% 92%);
+    --color-surface: hsl(220 30% 12%);
+    --color-surface-fg: hsl(220 14% 92%);
+    --color-muted: hsl(220 18% 22%);
+    --color-muted-fg: hsl(220 14% 68%);
+    --color-border: hsl(220 18% 28%);
+    --color-accent: hsl(220 95% 70%);
+    --color-accent-fg: hsl(220 35% 10%);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    background-color: var(--color-app);
+    color: var(--color-app-fg);
+    font-family: var(--font-sans);
+  }
+}

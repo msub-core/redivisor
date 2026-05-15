@@ -22,6 +22,7 @@ web/dist/
 web/.vite/
 web/coverage/
 .pnpm-store/
+*.tsbuildinfo
 
 # Editors / OS
 .idea/

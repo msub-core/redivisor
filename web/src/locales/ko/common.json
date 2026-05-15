@@ -1,0 +1,42 @@
+{
+  "app": {
+    "name": "Redivisor",
+    "tagline": "셀프호스팅 Redis 관리 대시보드"
+  },
+  "nav": {
+    "dashboard": "대시보드",
+    "instances": "인스턴스",
+    "backups": "백업"
+  },
+  "home": {
+    "title": "시작하기",
+    "subtitle": "Redivisor 웹 대시보드가 서버에 연결되어 있습니다.",
+    "version": {
+      "loading": "버전 정보를 불러오는 중...",
+      "error": "서버에 연결할 수 없습니다."
+    },
+    "fields": {
+      "version": "버전",
+      "commit": "커밋",
+      "build_date": "빌드 시각",
+      "go_version": "Go",
+      "platform": "플랫폼"
+    },
+    "next": {
+      "title": "다음 단계",
+      "body": "왼쪽 메뉴에서 인스턴스를 등록하고 백업을 실행할 수 있습니다."
+    }
+  },
+  "language": {
+    "label": "언어",
+    "ko": "한국어",
+    "en": "English",
+    "zh-CN": "简体中文"
+  },
+  "theme": {
+    "label": "테마",
+    "light": "라이트",
+    "dark": "다크",
+    "system": "시스템"
+  }
+}
