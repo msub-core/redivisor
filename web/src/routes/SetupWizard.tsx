@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -226,7 +227,9 @@ function Stepper({ steps, current }: { steps: readonly StepKey[]; current: numbe
               {n}
             </span>
             <span className={active ? 'text-[var(--color-app-fg)]' : ''}>{label}</span>
-            {n < titles.length && <span className="mx-1 opacity-50">›</span>}
+            {n < titles.length && (
+              <ChevronRight size={12} className="mx-1 opacity-50" aria-hidden="true" />
+            )}
           </li>
         );
       })}

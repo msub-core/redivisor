@@ -1,5 +1,8 @@
+import { X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+
+import { IconButton } from './IconButton';
 
 // Modal is a small accessibility-aware dialog primitive.
 //
@@ -54,14 +57,9 @@ export function Modal({
           <h2 className="text-lg font-semibold tracking-tight text-[var(--color-app-fg)]">
             {title}
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-md p-1 text-[var(--color-muted-fg)] hover:bg-[var(--color-muted)]"
-          >
-            ✕
-          </button>
+          <IconButton onClick={onClose} aria-label="Close" size="sm">
+            <X size={16} aria-hidden="true" />
+          </IconButton>
         </div>
         {children}
       </div>

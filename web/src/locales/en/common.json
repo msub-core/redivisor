@@ -101,7 +101,7 @@
       "generic": "The request failed."
     },
     "detail": {
-      "back": "← Back to instances",
+      "back": "Back to instances",
       "summary": "Summary",
       "fields": {
         "id": "ID",
@@ -203,7 +203,7 @@
       "canceled": "Canceled"
     },
     "detail": {
-      "back": "← Back to backups",
+      "back": "Back to backups",
       "summary": "Summary",
       "fields": {
         "id": "Run ID",

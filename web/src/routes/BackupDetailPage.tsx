@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useParams } from 'react-router-dom';
 
@@ -40,7 +41,11 @@ export function BackupDetailPage() {
     const notFound = run.error.status === 404;
     return (
       <div className="mx-auto max-w-2xl">
-        <Link to="/backups" className="text-sm text-[var(--color-muted-fg)] hover:underline">
+        <Link
+          to="/backups"
+          className="inline-flex items-center gap-1.5 text-sm text-[var(--color-muted-fg)] hover:underline"
+        >
+          <ArrowLeft size={14} aria-hidden="true" />
           {t('backups.detail.back')}
         </Link>
         <p className="mt-6 text-sm text-[var(--color-danger)]" role="alert">
@@ -66,7 +71,11 @@ export function BackupDetailPage() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <div>
-        <Link to="/backups" className="text-sm text-[var(--color-muted-fg)] hover:underline">
+        <Link
+          to="/backups"
+          className="inline-flex items-center gap-1.5 text-sm text-[var(--color-muted-fg)] hover:underline"
+        >
+          <ArrowLeft size={14} aria-hidden="true" />
           {t('backups.detail.back')}
         </Link>
         <header className="mt-3 flex flex-wrap items-end justify-between gap-3">

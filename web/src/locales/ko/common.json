@@ -101,7 +101,7 @@
       "generic": "요청을 처리할 수 없습니다."
     },
     "detail": {
-      "back": "← 인스턴스 목록",
+      "back": "인스턴스 목록",
       "summary": "요약",
       "fields": {
         "id": "ID",
@@ -203,7 +203,7 @@
       "canceled": "취소"
     },
     "detail": {
-      "back": "← 백업 목록",
+      "back": "백업 목록",
       "summary": "요약",
       "fields": {
         "id": "Run ID",

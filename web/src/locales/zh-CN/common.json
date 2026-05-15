@@ -101,7 +101,7 @@
       "generic": "请求失败。"
     },
     "detail": {
-      "back": "← 返回实例列表",
+      "back": "返回实例列表",
       "summary": "概要",
       "fields": {
         "id": "ID",
@@ -203,7 +203,7 @@
       "canceled": "已取消"
     },
     "detail": {
-      "back": "← 返回备份列表",
+      "back": "返回备份列表",
       "summary": "概要",
       "fields": {
         "id": "Run ID",
