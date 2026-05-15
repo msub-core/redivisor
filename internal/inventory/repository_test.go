@@ -83,6 +83,46 @@ func TestCreateThenGetByID(t *testing.T) {
 	}
 }
 
+// TestEmptyTagsRoundTripsAsEmptySlice pins down the JSON contract the
+// dashboard depends on: a tagless instance must come back as `[]`, not
+// `null`. Returning a nil slice from splitTags used to crash the
+// instances list page on `inst.tags.length`.
+func TestEmptyTagsRoundTripsAsEmptySlice(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo, _ := newTestRepo(t)
+
+	id, err := repo.Create(ctx, Instance{
+		Name:     "no-tags",
+		Topology: TopologyStandalone,
+		Config:   StandaloneConfig{Addr: "127.0.0.1:6379"},
+	}, Credentials{})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	got, _, err := repo.GetByID(ctx, id)
+	if err != nil {
+		t.Fatalf("GetByID: %v", err)
+	}
+	if got.Tags == nil {
+		t.Fatalf("Tags must be non-nil even when empty (got nil)")
+	}
+	if len(got.Tags) != 0 {
+		t.Errorf("Tags = %v, want empty slice", got.Tags)
+	}
+
+	list, err := repo.List(ctx)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	for _, inst := range list {
+		if inst.ID == id && inst.Tags == nil {
+			t.Errorf("List entry has nil Tags; want []string{}")
+		}
+	}
+}
+
 func TestCreateRejectsDuplicateName(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

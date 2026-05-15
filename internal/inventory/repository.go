@@ -286,8 +286,11 @@ func joinTags(tags []string) sql.NullString {
 }
 
 func splitTags(raw string) []string {
+	// Always return a non-nil slice so JSON serialisation produces
+	// `[]` rather than `null` — the dashboard treats tags as a list
+	// and would otherwise crash on a missing length.
 	if raw == "" {
-		return nil
+		return []string{}
 	}
 	parts := strings.Split(raw, ",")
 	out := parts[:0]
