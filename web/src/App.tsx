@@ -10,6 +10,7 @@ import { HomePage } from '@/routes/HomePage';
 import { InstanceDetailPage } from '@/routes/InstanceDetailPage';
 import { InstancesPage } from '@/routes/InstancesPage';
 import { LoginPage } from '@/routes/LoginPage';
+import { NotFoundPage } from '@/routes/NotFoundPage';
 import { SetupWizard } from '@/routes/SetupWizard';
 
 export function App() {
@@ -53,9 +54,9 @@ function AppRoutes() {
           <Route path="instances/:id" element={<InstanceDetailPage />} />
           <Route path="backups" element={<BackupsPage />} />
           <Route path="backups/:id" element={<BackupDetailPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

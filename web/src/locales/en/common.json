@@ -298,5 +298,33 @@
       "body": "The admin account is ready. You'll be redirected to the sign-in screen shortly.",
       "manual": "Go to sign-in"
     }
+  },
+  "errors": {
+    "bad_credentials": "Email or password is incorrect.",
+    "already_exists": "That name is already in use.",
+    "validation_failed": "The submitted values are invalid.",
+    "invalid_token": "The setup token is invalid or expired.",
+    "already_completed": "Setup is already complete.",
+    "not_found": "The requested resource was not found.",
+    "forbidden": "You don't have permission for this action.",
+    "unauthorized": "Please sign in again.",
+    "http_error": "Request failed.",
+    "invalid_response": "The server response was invalid."
+  },
+  "error_page": {
+    "title": "Something went wrong",
+    "body": "The page hit an unexpected error. You can retry or return to the dashboard.",
+    "retry": "Try again",
+    "go_home": "Go to dashboard"
+  },
+  "not_found": {
+    "code": "404",
+    "title": "Page not found",
+    "body": "The page you were looking for doesn't exist.",
+    "go_home": "Go to dashboard"
+  },
+  "toast": {
+    "generic_error": "Something went wrong.",
+    "network_error": "Could not reach the server."
   }
 }

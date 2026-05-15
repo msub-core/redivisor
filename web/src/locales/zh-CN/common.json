@@ -298,5 +298,33 @@
       "body": "管理员账户已创建。即将自动跳转到登录页面。",
       "manual": "前往登录"
     }
+  },
+  "errors": {
+    "bad_credentials": "电子邮件或密码不正确。",
+    "already_exists": "该名称已被使用。",
+    "validation_failed": "提交的内容不合法。",
+    "invalid_token": "初始化令牌无效或已过期。",
+    "already_completed": "初始化已完成。",
+    "not_found": "未找到所请求的资源。",
+    "forbidden": "您无权执行此操作。",
+    "unauthorized": "请重新登录。",
+    "http_error": "请求失败。",
+    "invalid_response": "服务器响应无效。"
+  },
+  "error_page": {
+    "title": "出现问题",
+    "body": "页面发生未预期的错误。您可以重试或返回控制台。",
+    "retry": "重试",
+    "go_home": "前往控制台"
+  },
+  "not_found": {
+    "code": "404",
+    "title": "找不到页面",
+    "body": "您要查找的页面不存在。",
+    "go_home": "前往控制台"
+  },
+  "toast": {
+    "generic_error": "出现问题。",
+    "network_error": "无法连接到服务器。"
   }
 }
