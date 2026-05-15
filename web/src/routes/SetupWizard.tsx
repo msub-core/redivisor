@@ -1,13 +1,22 @@
+import { useMutation } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { FormProvider, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { TimezonePicker } from '@/components/features/TimezonePicker';
 import { Button } from '@/components/ui/Button';
-import { api, ApiError, type CompleteSetupRequest } from '@/lib/api';
+import { Field } from '@/components/ui/Field';
+import { Input } from '@/components/ui/Input';
+import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { applyApiErrors } from '@/lib/forms/applyApiErrors';
+import { fieldError } from '@/lib/forms/fieldError';
+import { useZodForm } from '@/lib/forms/useZodForm';
 import { type Locale, SUPPORTED_LOCALES } from '@/lib/i18n';
+
+import { setupSchema, type SetupValues } from './SetupWizard.schema';
 
 // StepKey identifies each wizard panel. The visible step list is built
 // from this set dynamically — when the backend tells us the setup token
@@ -17,24 +26,13 @@ type StepKey = 'token' | 'preferences' | 'master_key' | 'account';
 
 const ALL_STEPS: readonly StepKey[] = ['token', 'preferences', 'master_key', 'account'] as const;
 
-type WizardData = {
-  token: string;
-  locale: Locale;
-  timezone: string;
-  masterKeyAck: boolean;
-  displayName: string;
-  email: string;
-  password: string;
-};
-
-const initialData: WizardData = {
-  token: '',
-  locale: 'en',
-  timezone: '',
-  masterKeyAck: false,
-  displayName: '',
-  email: '',
-  password: '',
+// Field groups that each step trigger()s on "Next" — keeps step gating
+// honest without forcing the full schema to validate prematurely.
+const STEP_FIELDS: Record<StepKey, (keyof SetupValues)[]> = {
+  token: ['token'],
+  preferences: ['locale', 'timezone'],
+  master_key: ['masterKeyAck'],
+  account: ['displayName', 'email', 'password'],
 };
 
 export function SetupWizard() {
@@ -42,14 +40,20 @@ export function SetupWizard() {
   const navigate = useNavigate();
   const auth = useAuth();
 
-  const [data, setData] = useState<WizardData>(() => ({
-    ...initialData,
-    locale: (i18n.resolvedLanguage as Locale) ?? 'en',
-    timezone: detectTimezone(),
-  }));
+  const form = useZodForm(setupSchema, {
+    mode: 'onTouched',
+    defaultValues: {
+      token: '',
+      locale: ((i18n.resolvedLanguage as Locale) ?? 'en') as Locale,
+      timezone: detectTimezone(),
+      masterKeyAck: false,
+      displayName: '',
+      email: '',
+      password: '',
+    },
+  });
+
   const [step, setStep] = useState(1);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
   // Drop the token step entirely when the backend says the request is
@@ -61,9 +65,6 @@ export function SetupWizard() {
     [auth.setupTokenRequired],
   );
   const stepCount = steps.length;
-  // steps is built from ALL_STEPS minus 'token', so it always has at
-  // least 'preferences'. The fallback keeps TypeScript honest about
-  // the index lookup.
   const currentKey: StepKey = steps[Math.min(step, stepCount) - 1] ?? steps[0] ?? 'preferences';
 
   // Once the wizard finishes the bootstrap state flips; the parent
@@ -82,122 +83,109 @@ export function SetupWizard() {
     if (step > stepCount) setStep(stepCount);
   }, [step, stepCount]);
 
+  const values = form.watch();
   const canAdvance = useMemo(() => {
     switch (currentKey) {
       case 'token':
-        return data.token.trim().length > 0;
+        return values.token.trim().length > 0;
       case 'preferences':
         return true; // both fields have sensible defaults
       case 'master_key':
-        return data.masterKeyAck;
+        return values.masterKeyAck;
       case 'account':
         return (
-          data.displayName.trim().length > 0 &&
-          /.+@.+\..+/.test(data.email.trim()) &&
-          data.password.length >= 8
+          values.displayName.trim().length > 0 &&
+          /.+@.+\..+/.test(values.email.trim()) &&
+          values.password.length >= 8
         );
       default:
         return false;
     }
-  }, [currentKey, data]);
+  }, [currentKey, values]);
 
-  const update = (patch: Partial<WizardData>) => setData((d) => ({ ...d, ...patch }));
-
-  const submit = async () => {
-    setSubmitting(true);
-    setSubmitError(null);
-    const trimmedToken = data.token.trim();
-    const payload: CompleteSetupRequest = {
-      email: data.email.trim(),
-      display_name: data.displayName.trim(),
-      password: data.password,
-      ...(trimmedToken ? { token: trimmedToken } : {}),
-      ...(data.locale ? { locale: data.locale } : {}),
-      ...(data.timezone.trim() ? { timezone: data.timezone.trim() } : {}),
-    };
-    try {
-      await api.setup.complete(payload);
-      // Switch the dashboard UI to the chosen locale right away.
-      if (data.locale) {
-        void i18n.changeLanguage(data.locale);
-      }
+  const mutation = useMutation({
+    mutationFn: (v: SetupValues) => {
+      const trimmedToken = v.token.trim();
+      return api.setup.complete({
+        email: v.email.trim(),
+        display_name: v.displayName.trim(),
+        password: v.password,
+        ...(trimmedToken ? { token: trimmedToken } : {}),
+        locale: v.locale,
+        ...(v.timezone.trim() ? { timezone: v.timezone.trim() } : {}),
+      });
+    },
+    onSuccess: async () => {
+      const v = form.getValues();
+      void i18n.changeLanguage(v.locale);
       await auth.refresh();
       setDone(true);
       // Hand off to the login screen after a short moment so the
       // success state is visible.
       setTimeout(() => navigate('/login', { replace: true }), 1200);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        switch (err.code) {
-          case 'invalid_token':
-            setSubmitError(t('setup.errors.invalid_token'));
-            setStep(1);
-            break;
-          case 'already_completed':
-            setSubmitError(t('setup.errors.already_completed'));
-            break;
-          case 'validation_failed':
-            setSubmitError(t('setup.errors.validation_failed'));
-            break;
-          default:
-            setSubmitError(err.message || t('setup.errors.generic'));
-        }
-      } else {
-        setSubmitError(t('setup.errors.generic'));
+    },
+    onError: (err) => {
+      applyApiErrors(form, err);
+      if (err instanceof ApiError && err.code === 'invalid_token') {
+        form.setError('token', { message: 'errors.invalid_token' });
+        setStep(1);
       }
-    } finally {
-      setSubmitting(false);
-    }
+    },
+  });
+
+  const goNext = async () => {
+    const valid = await form.trigger(STEP_FIELDS[currentKey]);
+    if (valid) setStep((s) => Math.min(stepCount, s + 1));
   };
 
+  const goBack = () => setStep((s) => Math.max(1, s - 1));
+
+  const onSubmit = form.handleSubmit((v) => mutation.mutate(v));
+
   return (
-    <div className="mx-auto flex min-h-full max-w-2xl flex-col gap-6 px-6 py-12">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t('setup.title')}</h1>
-        <p className="mt-1 text-sm text-[var(--color-muted-fg)]">{t('setup.subtitle')}</p>
-      </header>
+    <FormProvider {...form}>
+      <div className="mx-auto flex min-h-full max-w-2xl flex-col gap-6 px-6 py-12">
+        <header>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('setup.title')}</h1>
+          <p className="mt-1 text-sm text-[var(--color-muted-fg)]">{t('setup.subtitle')}</p>
+        </header>
 
-      <Stepper steps={steps} current={step} />
+        <Stepper steps={steps} current={step} />
 
-      {done ? (
-        <DonePanel onSkip={() => navigate('/login', { replace: true })} />
-      ) : (
-        <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-sm">
-          {currentKey === 'token' && <TokenStep data={data} update={update} />}
-          {currentKey === 'preferences' && <PreferencesStep data={data} update={update} />}
-          {currentKey === 'master_key' && <MasterKeyStep data={data} update={update} />}
-          {currentKey === 'account' && <AccountStep data={data} update={update} />}
+        {done ? (
+          <DonePanel onSkip={() => navigate('/login', { replace: true })} />
+        ) : (
+          <form
+            onSubmit={onSubmit}
+            className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-sm"
+          >
+            {currentKey === 'token' && <TokenStep />}
+            {currentKey === 'preferences' && <PreferencesStep />}
+            {currentKey === 'master_key' && <MasterKeyStep />}
+            {currentKey === 'account' && <AccountStep />}
 
-          {submitError && (
-            <p className="mt-4 text-sm text-[var(--color-danger)]" role="alert">
-              {submitError}
-            </p>
-          )}
-
-          <div className="mt-6 flex items-center justify-between">
-            <Button
-              variant="secondary"
-              onClick={() => setStep((s) => Math.max(1, s - 1))}
-              disabled={step === 1 || submitting}
-            >
-              {t('common.back')}
-            </Button>
-            {step < stepCount ? (
+            <div className="mt-6 flex items-center justify-between">
               <Button
-                onClick={() => setStep((s) => Math.min(stepCount, s + 1))}
-                disabled={!canAdvance || submitting}
+                variant="secondary"
+                onClick={goBack}
+                disabled={step === 1 || mutation.isPending}
               >
-                {t('common.next')}
+                {t('common.back')}
               </Button>
-            ) : (
-              <Button onClick={submit} disabled={!canAdvance} loading={submitting}>
-                {submitting ? t('setup.account.submitting') : t('common.submit')}
-              </Button>
-            )}
-          </div>
-        </section>
-      )}
-    </div>
+              {step < stepCount ? (
+                <Button onClick={goNext} disabled={!canAdvance || mutation.isPending}>
+                  {t('common.next')}
+                </Button>
+              ) : (
+                <Button type="submit" disabled={!canAdvance} loading={mutation.isPending}>
+                  {mutation.isPending ? t('setup.account.submitting') : t('common.submit')}
+                </Button>
+              )}
+            </div>
+          </form>
+        )}
+      </div>
+    </FormProvider>
   );
 }
 
@@ -211,7 +199,7 @@ function Stepper({ steps, current }: { steps: readonly StepKey[]; current: numbe
       {titles.map((label, i) => {
         const n = i + 1;
         const active = n === current;
-        const done = n < current;
+        const completed = n < current;
         return (
           <li key={label} className="flex items-center gap-2">
             <span
@@ -219,7 +207,7 @@ function Stepper({ steps, current }: { steps: readonly StepKey[]; current: numbe
                 'inline-flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-semibold',
                 active
                   ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-accent-fg)]'
-                  : done
+                  : completed
                     ? 'border-[var(--color-accent)] text-[var(--color-accent)]'
                     : 'border-[var(--color-border)] text-[var(--color-muted-fg)]',
               ].join(' ')}
@@ -237,26 +225,20 @@ function Stepper({ steps, current }: { steps: readonly StepKey[]; current: numbe
   );
 }
 
-function TokenStep({
-  data,
-  update,
-}: {
-  data: WizardData;
-  update: (p: Partial<WizardData>) => void;
-}) {
+function TokenStep() {
   const { t } = useTranslation();
+  const form = useFormContext<SetupValues>();
   return (
     <div className="flex flex-col gap-4">
       <Heading title={t('setup.token.title')} body={t('setup.token.body')} />
-      <Field label={t('setup.token.label')}>
-        <input
+      <Field label={t('setup.token.label')} error={fieldError(form.formState.errors.token, t)}>
+        <Input
           autoFocus
-          value={data.token}
-          onChange={(e) => update({ token: e.target.value })}
-          placeholder={t('setup.token.placeholder')}
-          className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-app)] px-3 py-2 font-mono text-sm text-[var(--color-app-fg)] focus:border-[var(--color-accent)] focus:outline-none"
           spellCheck={false}
           autoComplete="off"
+          placeholder={t('setup.token.placeholder')}
+          className="font-mono"
+          {...form.register('token')}
         />
       </Field>
       <p className="text-xs text-[var(--color-muted-fg)]">{t('setup.token.hint')}</p>
@@ -264,23 +246,20 @@ function TokenStep({
   );
 }
 
-function PreferencesStep({
-  data,
-  update,
-}: {
-  data: WizardData;
-  update: (p: Partial<WizardData>) => void;
-}) {
+function PreferencesStep() {
   const { t, i18n } = useTranslation();
+  const form = useFormContext<SetupValues>();
+  const locale = form.watch('locale');
+  const timezone = form.watch('timezone');
   return (
     <div className="flex flex-col gap-4">
       <Heading title={t('setup.preferences.title')} body={t('setup.preferences.body')} />
       <Field label={t('setup.preferences.locale')}>
         <select
-          value={data.locale}
+          value={locale}
           onChange={(e) => {
             const next = e.target.value as Locale;
-            update({ locale: next });
+            form.setValue('locale', next, { shouldDirty: true });
             void i18n.changeLanguage(next);
           }}
           className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-app)] px-3 py-2 text-sm text-[var(--color-app-fg)] focus:border-[var(--color-accent)] focus:outline-none"
@@ -294,8 +273,8 @@ function PreferencesStep({
       </Field>
       <Field label={t('setup.preferences.timezone')}>
         <TimezonePicker
-          value={data.timezone}
-          onChange={(next) => update({ timezone: next })}
+          value={timezone}
+          onChange={(next) => form.setValue('timezone', next, { shouldDirty: true })}
           ariaLabel={t('setup.preferences.timezone')}
         />
       </Field>
@@ -304,14 +283,9 @@ function PreferencesStep({
   );
 }
 
-function MasterKeyStep({
-  data,
-  update,
-}: {
-  data: WizardData;
-  update: (p: Partial<WizardData>) => void;
-}) {
+function MasterKeyStep() {
   const { t } = useTranslation();
+  const form = useFormContext<SetupValues>();
   return (
     <div className="flex flex-col gap-4">
       <Heading title={t('setup.master_key.title')} body={t('setup.master_key.body')} />
@@ -325,8 +299,7 @@ function MasterKeyStep({
       <label className="flex items-start gap-3 text-sm">
         <input
           type="checkbox"
-          checked={data.masterKeyAck}
-          onChange={(e) => update({ masterKeyAck: e.target.checked })}
+          {...form.register('masterKeyAck')}
           className="mt-1 h-4 w-4 rounded border-[var(--color-border)] bg-[var(--color-app)] accent-[var(--color-accent)]"
         />
         <span>{t('setup.master_key.acknowledge')}</span>
@@ -335,43 +308,30 @@ function MasterKeyStep({
   );
 }
 
-function AccountStep({
-  data,
-  update,
-}: {
-  data: WizardData;
-  update: (p: Partial<WizardData>) => void;
-}) {
+function AccountStep() {
   const { t } = useTranslation();
+  const form = useFormContext<SetupValues>();
   return (
     <div className="flex flex-col gap-4">
       <Heading title={t('setup.account.title')} body={t('setup.account.body')} />
-      <Field label={t('setup.account.display_name')}>
-        <input
-          autoFocus
-          value={data.displayName}
-          onChange={(e) => update({ displayName: e.target.value })}
-          autoComplete="name"
-          className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-app)] px-3 py-2 text-sm text-[var(--color-app-fg)] focus:border-[var(--color-accent)] focus:outline-none"
-        />
+      <Field
+        label={t('setup.account.display_name')}
+        error={fieldError(form.formState.errors.displayName, t)}
+      >
+        <Input autoFocus autoComplete="name" {...form.register('displayName')} />
       </Field>
-      <Field label={t('setup.account.email')}>
-        <input
-          type="email"
-          value={data.email}
-          onChange={(e) => update({ email: e.target.value })}
-          autoComplete="email"
-          className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-app)] px-3 py-2 text-sm text-[var(--color-app-fg)] focus:border-[var(--color-accent)] focus:outline-none"
-        />
+      <Field label={t('setup.account.email')} error={fieldError(form.formState.errors.email, t)}>
+        <Input type="email" autoComplete="email" {...form.register('email')} />
       </Field>
-      <Field label={t('setup.account.password')}>
-        <input
+      <Field
+        label={t('setup.account.password')}
+        error={fieldError(form.formState.errors.password, t)}
+      >
+        <Input
           type="password"
-          value={data.password}
-          onChange={(e) => update({ password: e.target.value })}
           autoComplete="new-password"
           minLength={8}
-          className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-app)] px-3 py-2 text-sm text-[var(--color-app-fg)] focus:border-[var(--color-accent)] focus:outline-none"
+          {...form.register('password')}
         />
       </Field>
       <p className="text-xs text-[var(--color-muted-fg)]">{t('setup.account.password_hint')}</p>
@@ -400,15 +360,6 @@ function Heading({ title, body }: { title: string; body: string }) {
       <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
       <p className="mt-1 text-sm text-[var(--color-muted-fg)]">{body}</p>
     </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1.5 text-sm">
-      <span className="text-[var(--color-muted-fg)]">{label}</span>
-      {children}
-    </label>
   );
 }
 

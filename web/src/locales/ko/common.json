@@ -326,5 +326,14 @@
   "toast": {
     "generic_error": "문제가 발생했습니다.",
     "network_error": "서버에 연결할 수 없습니다."
+  },
+  "forms": {
+    "errors": {
+      "required": "필수 입력 항목입니다.",
+      "email": "올바른 이메일 주소를 입력하세요.",
+      "password_min": "비밀번호는 8자 이상이어야 합니다.",
+      "integer_min_zero": "0 이상의 정수를 입력하세요.",
+      "name_mismatch": "이름이 일치하지 않습니다."
+    }
   }
 }

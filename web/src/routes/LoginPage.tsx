@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -7,40 +6,34 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
-import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { applyApiErrors } from '@/lib/forms/applyApiErrors';
+import { fieldError } from '@/lib/forms/fieldError';
+import { useZodForm } from '@/lib/forms/useZodForm';
+
+import { loginSchema } from './LoginPage.schema';
 
 export function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const auth = useAuth();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const form = useZodForm(loginSchema, {
+    defaultValues: { email: '', password: '' },
+  });
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError(null);
+  // auth.login() is itself a mutation; the QueryClient default
+  // `mutations.onError` already surfaces a toast for the network/HTTP
+  // failure. We just need to wire any field-level details and keep the
+  // submit-button loading state derived from form.formState.
+  const onSubmit = form.handleSubmit(async (values) => {
     try {
-      await auth.login({ email: email.trim(), password });
+      await auth.login({ email: values.email.trim(), password: values.password });
       navigate('/', { replace: true });
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(
-          err.code === 'bad_credentials'
-            ? t('login.error.bad_credentials')
-            : t('login.error.generic'),
-        );
-      } else {
-        setError(t('login.error.network'));
-      }
-    } finally {
-      setSubmitting(false);
+      applyApiErrors(form, err);
     }
-  };
+  });
 
   return (
     <div className="grid min-h-full place-items-center px-6 py-12">
@@ -52,38 +45,26 @@ export function LoginPage() {
         <p className="mt-1 text-sm text-[var(--color-muted-fg)]">{t('login.subtitle')}</p>
 
         <Card className="mt-6">
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <form onSubmit={onSubmit} className="flex flex-col gap-4">
             <h2 className="text-base font-semibold">{t('login.title')}</h2>
 
-            <Field label={t('login.email')}>
-              <Input
-                type="email"
-                required
-                autoFocus
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
+            <Field label={t('login.email')} error={fieldError(form.formState.errors.email, t)}>
+              <Input type="email" autoFocus autoComplete="email" {...form.register('email')} />
             </Field>
 
-            <Field label={t('login.password')}>
+            <Field
+              label={t('login.password')}
+              error={fieldError(form.formState.errors.password, t)}
+            >
               <Input
                 type="password"
-                required
                 autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                {...form.register('password')}
               />
             </Field>
 
-            {error && (
-              <p className="text-sm text-[var(--color-danger)]" role="alert">
-                {error}
-              </p>
-            )}
-
-            <Button type="submit" loading={submitting} className="mt-2 w-full">
-              {submitting ? t('login.submitting') : t('login.submit')}
+            <Button type="submit" loading={form.formState.isSubmitting} className="mt-2 w-full">
+              {form.formState.isSubmitting ? t('login.submitting') : t('login.submit')}
             </Button>
           </form>
         </Card>

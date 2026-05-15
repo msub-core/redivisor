@@ -326,5 +326,14 @@
   "toast": {
     "generic_error": "出现问题。",
     "network_error": "无法连接到服务器。"
+  },
+  "forms": {
+    "errors": {
+      "required": "此项为必填项。",
+      "email": "请输入有效的电子邮件地址。",
+      "password_min": "密码至少需要 8 个字符。",
+      "integer_min_zero": "请输入大于等于 0 的整数。",
+      "name_mismatch": "名称不匹配。"
+    }
   }
 }

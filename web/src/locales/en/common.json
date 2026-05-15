@@ -326,5 +326,14 @@
   "toast": {
     "generic_error": "Something went wrong.",
     "network_error": "Could not reach the server."
+  },
+  "forms": {
+    "errors": {
+      "required": "This field is required.",
+      "email": "Enter a valid email address.",
+      "password_min": "Password must be at least 8 characters.",
+      "integer_min_zero": "Must be a non-negative integer.",
+      "name_mismatch": "The name doesn't match."
+    }
   }
 }
