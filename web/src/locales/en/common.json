@@ -48,6 +48,16 @@
     "cancel": "Cancel",
     "error": "Error"
   },
+  "timezone_picker": {
+    "title": "Select timezone",
+    "browse": "Browse",
+    "empty": "Not selected",
+    "search_placeholder": "Search city or IANA name (e.g. Seoul, Asia/Tokyo)",
+    "empty_results": "No matching timezones. You can still use the typed value below if it is a valid IANA name.",
+    "custom_hint": "Use a custom value as entered.",
+    "use_custom": "Use this value",
+    "invalid": "Unknown IANA name"
+  },
   "login": {
     "title": "Sign in",
     "subtitle": "Sign in to the Redivisor admin console.",
@@ -89,6 +99,52 @@
     "errors": {
       "load": "Could not load instances.",
       "generic": "The request failed."
+    },
+    "detail": {
+      "back": "← Back to instances",
+      "summary": "Summary",
+      "fields": {
+        "id": "ID",
+        "topology": "Topology",
+        "address": "Address",
+        "tags": "Tags",
+        "created_at": "Registered",
+        "updated_at": "Updated"
+      },
+      "ping": {
+        "title": "Connection check",
+        "subtitle": "Sends PING and fetches a short INFO summary.",
+        "action": "Run check",
+        "running": "Running…",
+        "ok": "OK",
+        "fields": {
+          "ping": "PING",
+          "redis_version": "Redis version",
+          "redis_mode": "Mode",
+          "role": "Role",
+          "uptime_in_seconds": "Uptime (s)",
+          "connected_clients": "Connected clients"
+        },
+        "errors": {
+          "connect_failed": "Could not connect to Redis.",
+          "ping_failed": "PING did not respond.",
+          "info_failed": "INFO did not respond.",
+          "generic": "Connection check failed."
+        }
+      },
+      "delete": {
+        "action": "Delete",
+        "confirm_title": "Delete this instance?",
+        "confirm_body": "Removes the instance from Redivisor's metadata. The Redis server itself is not touched.",
+        "confirm_input": "Type the instance name to confirm.",
+        "submit": "Delete",
+        "submitting": "Deleting…"
+      },
+      "errors": {
+        "load": "Could not load the instance.",
+        "not_found": "Instance not found.",
+        "delete_failed": "Could not delete the instance."
+      }
     },
     "create": {
       "title": "Register instance",

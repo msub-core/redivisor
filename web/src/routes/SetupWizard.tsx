@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
+import { TimezonePicker } from '@/components/TimezonePicker';
 import { api, ApiError, type CompleteSetupRequest } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { SUPPORTED_LOCALES, type Locale } from '@/lib/i18n';
@@ -277,13 +278,10 @@ function PreferencesStep({
         </select>
       </Field>
       <Field label={t('setup.preferences.timezone')}>
-        <input
+        <TimezonePicker
           value={data.timezone}
-          onChange={(e) => update({ timezone: e.target.value })}
-          placeholder="Asia/Seoul"
-          className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-app)] px-3 py-2 text-sm text-[var(--color-app-fg)] focus:border-[var(--color-accent)] focus:outline-none"
-          spellCheck={false}
-          autoComplete="off"
+          onChange={(next) => update({ timezone: next })}
+          ariaLabel={t('setup.preferences.timezone')}
         />
       </Field>
       <p className="text-xs text-[var(--color-muted-fg)]">{t('setup.preferences.timezone_hint')}</p>

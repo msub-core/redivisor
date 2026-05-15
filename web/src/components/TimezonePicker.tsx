@@ -111,7 +111,7 @@ function TimezoneDialog({
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              if (filtered.length > 0) {
+              if (filtered.length > 0 && filtered[0]) {
                 onApply(filtered[0]);
               } else if (customValid) {
                 onApply(trimmed);

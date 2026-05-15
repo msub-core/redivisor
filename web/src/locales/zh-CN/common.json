@@ -48,6 +48,16 @@
     "cancel": "取消",
     "error": "错误"
   },
+  "timezone_picker": {
+    "title": "选择时区",
+    "browse": "浏览",
+    "empty": "未选择",
+    "search_placeholder": "搜索城市或 IANA 名称(例如 Shanghai、Asia/Tokyo)",
+    "empty_results": "未找到匹配的时区。如输入的是有效的 IANA 名称,仍可在下方直接使用。",
+    "custom_hint": "按输入的内容直接使用。",
+    "use_custom": "使用该值",
+    "invalid": "未知的 IANA 名称"
+  },
   "login": {
     "title": "登录",
     "subtitle": "登录 Redivisor 管理控制台。",
@@ -89,6 +99,52 @@
     "errors": {
       "load": "无法加载实例列表。",
       "generic": "请求失败。"
+    },
+    "detail": {
+      "back": "← 返回实例列表",
+      "summary": "概要",
+      "fields": {
+        "id": "ID",
+        "topology": "拓扑",
+        "address": "地址",
+        "tags": "标签",
+        "created_at": "注册时间",
+        "updated_at": "更新时间"
+      },
+      "ping": {
+        "title": "连接检查",
+        "subtitle": "发送 PING 并获取简要 INFO 信息。",
+        "action": "执行",
+        "running": "执行中……",
+        "ok": "正常",
+        "fields": {
+          "ping": "PING",
+          "redis_version": "Redis 版本",
+          "redis_mode": "模式",
+          "role": "角色",
+          "uptime_in_seconds": "运行时长(秒)",
+          "connected_clients": "已连接客户端"
+        },
+        "errors": {
+          "connect_failed": "无法连接到 Redis。",
+          "ping_failed": "PING 无响应。",
+          "info_failed": "INFO 无响应。",
+          "generic": "连接检查失败。"
+        }
+      },
+      "delete": {
+        "action": "删除",
+        "confirm_title": "确定要删除此实例吗?",
+        "confirm_body": "从 Redivisor 元数据中移除该实例,Redis 服务端不会受到影响。",
+        "confirm_input": "请输入实例名称以确认。",
+        "submit": "删除",
+        "submitting": "正在删除……"
+      },
+      "errors": {
+        "load": "无法加载实例信息。",
+        "not_found": "实例不存在。",
+        "delete_failed": "删除失败。"
+      }
     },
     "create": {
       "title": "注册实例",
