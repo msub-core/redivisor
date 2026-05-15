@@ -1,14 +1,24 @@
 @import 'tailwindcss';
 
-/* Design tokens for the redivisor dashboard.
+/* Design tokens for redivisor.
  *
- * Tailwind v4 uses CSS-first config: we declare custom colours under
- * @theme so utilities like bg-app, text-app, bg-surface, text-muted
- * are generated automatically. Dark mode toggles via the .dark class
- * on <html>; tokens use the prefers-color-scheme media query for the
- * initial value and the .dark override for the explicit switch. */
+ * We keep tokens as plain CSS custom properties on :root rather than
+ * inside @theme. The components reference them with arbitrary values
+ * (e.g. text-[var(--color-muted-fg)]), so we never need Tailwind to
+ * generate dedicated utilities — and the plain-CSS form lets us swap
+ * values for dark mode with normal cascade rules instead of fighting
+ * @layer / @theme precedence.
+ *
+ * Theme resolution:
+ *   - light: the :root values below.
+ *   - dark (system): the prefers-color-scheme block, unless the user
+ *     explicitly forced light via .light on <html>.
+ *   - dark (manual): .dark on <html> always wins.
+ */
 
-@theme {
+:root {
+  color-scheme: light dark;
+
   --color-app: hsl(220 14% 98%);
   --color-app-fg: hsl(220 30% 12%);
   --color-surface: hsl(0 0% 100%);
@@ -29,46 +39,47 @@
   --font-mono: ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, monospace;
 }
 
-@layer base {
-  :root {
-    color-scheme: light dark;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root:not(.light) {
-      --color-app: hsl(220 30% 8%);
-      --color-app-fg: hsl(220 14% 92%);
-      --color-surface: hsl(220 30% 12%);
-      --color-surface-fg: hsl(220 14% 92%);
-      --color-muted: hsl(220 18% 22%);
-      --color-muted-fg: hsl(220 14% 68%);
-      --color-border: hsl(220 18% 28%);
-      --color-accent: hsl(220 95% 70%);
-      --color-accent-fg: hsl(220 35% 10%);
-    }
-  }
-
-  :root.dark {
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
     --color-app: hsl(220 30% 8%);
-    --color-app-fg: hsl(220 14% 92%);
-    --color-surface: hsl(220 30% 12%);
-    --color-surface-fg: hsl(220 14% 92%);
+    --color-app-fg: hsl(220 18% 94%);
+    --color-surface: hsl(220 28% 13%);
+    --color-surface-fg: hsl(220 18% 94%);
     --color-muted: hsl(220 18% 22%);
-    --color-muted-fg: hsl(220 14% 68%);
-    --color-border: hsl(220 18% 28%);
-    --color-accent: hsl(220 95% 70%);
+    --color-muted-fg: hsl(220 16% 75%);
+    --color-border: hsl(220 16% 26%);
+    --color-accent: hsl(220 95% 72%);
     --color-accent-fg: hsl(220 35% 10%);
   }
+}
 
-  html,
-  body,
-  #root {
-    height: 100%;
-  }
+/* Manual override that wins over the media query above. */
+.dark {
+  --color-app: hsl(220 30% 8%);
+  --color-app-fg: hsl(220 18% 94%);
+  --color-surface: hsl(220 28% 13%);
+  --color-surface-fg: hsl(220 18% 94%);
+  --color-muted: hsl(220 18% 22%);
+  --color-muted-fg: hsl(220 16% 75%);
+  --color-border: hsl(220 16% 26%);
+  --color-accent: hsl(220 95% 72%);
+  --color-accent-fg: hsl(220 35% 10%);
+}
 
-  body {
-    background-color: var(--color-app);
-    color: var(--color-app-fg);
-    font-family: var(--font-sans);
-  }
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-app);
+  color: var(--color-app-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: color-mix(in oklab, var(--color-accent) 35%, transparent);
 }
