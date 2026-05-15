@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 
-import { api, ApiError, type Instance, type PingResult } from '@/lib/api';
+import { api, ApiError, type BackupRunResult, type Instance, type PingResult } from '@/lib/api';
 import { DeleteInstanceDialog } from '@/components/DeleteInstanceDialog';
+import { formatBytes } from '@/lib/format';
 
 export function InstanceDetailPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { id = '' } = useParams<{ id: string }>();
 
   const [showDelete, setShowDelete] = useState(false);
@@ -21,6 +23,13 @@ export function InstanceDetailPage() {
 
   const ping = useMutation({
     mutationFn: () => api.instances.ping(id),
+  });
+
+  const backup = useMutation({
+    mutationFn: () => api.backups.runForInstance(id, { triggered_by: 'web' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['backups'] });
+    },
   });
 
   if (!id) {
@@ -154,6 +163,27 @@ export function InstanceDetailPage() {
         <PingResultBlock state={ping} />
       </section>
 
+      <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">{t('backups.title')}</h2>
+            <p className="mt-1 text-sm text-[var(--color-muted-fg)]">
+              {t('backups.subtitle')}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => backup.mutate()}
+            disabled={backup.isPending}
+            className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-[var(--color-accent-fg)] transition-opacity enabled:hover:opacity-90 disabled:opacity-50"
+          >
+            {backup.isPending ? t('backups.actions.running') : t('backups.actions.run')}
+          </button>
+        </div>
+
+        <BackupRunResultBlock state={backup} />
+      </section>
+
       <DeleteInstanceDialog
         open={showDelete}
         onClose={() => setShowDelete(false)}
@@ -248,4 +278,67 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <dd>{children}</dd>
     </div>
   );
+}
+
+function BackupRunResultBlock({
+  state,
+}: {
+  state: {
+    data: BackupRunResult | undefined;
+    error: unknown;
+    isIdle: boolean;
+    isSuccess: boolean;
+    isError: boolean;
+  };
+}) {
+  const { t } = useTranslation();
+  if (state.isIdle) return null;
+
+  if (state.isError) {
+    const err = state.error;
+    let message = t('backups.run.errors.generic');
+    if (err instanceof ApiError) {
+      switch (err.code) {
+        case 'backup_failed':
+          message = err.message || t('backups.run.errors.backup_failed');
+          break;
+        case 'not_found':
+          message = t('backups.run.errors.not_found');
+          break;
+        default:
+          message = err.message || message;
+      }
+    }
+    return (
+      <p className="mt-4 text-sm text-[var(--color-danger)]" role="alert">
+        {message}
+      </p>
+    );
+  }
+
+  if (state.isSuccess && state.data) {
+    return (
+      <div className="mt-4 rounded-lg border border-[var(--color-success)]/30 bg-[var(--color-success)]/5 p-4 text-sm">
+        <p className="font-medium text-[var(--color-success)]">
+          {t('backups.run.success', { runId: state.data.run_id })}
+        </p>
+        <dl className="mt-3 grid grid-cols-[10rem_1fr] gap-y-2">
+          <dt className="text-[var(--color-muted-fg)]">
+            {t('backups.detail.fields.size')}
+          </dt>
+          <dd className="font-mono text-xs">{formatBytes(state.data.size_bytes)}</dd>
+          <dt className="text-[var(--color-muted-fg)]">
+            {t('backups.detail.artifacts.columns.object_key')}
+          </dt>
+          <dd className="break-all font-mono text-xs">{state.data.object_key}</dd>
+          <dt className="text-[var(--color-muted-fg)]">
+            {t('backups.detail.artifacts.columns.checksum')}
+          </dt>
+          <dd className="break-all font-mono text-xs">{state.data.checksum}</dd>
+        </dl>
+      </div>
+    );
+  }
+
+  return null;
 }

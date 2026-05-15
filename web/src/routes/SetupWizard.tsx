@@ -69,7 +69,7 @@ export function SetupWizard() {
         return (
           data.displayName.trim().length > 0 &&
           /.+@.+\..+/.test(data.email.trim()) &&
-          data.password.length >= 12
+          data.password.length >= 8
         );
       default:
         return false;
@@ -355,7 +355,7 @@ function AccountStep({
           value={data.password}
           onChange={(e) => update({ password: e.target.value })}
           autoComplete="new-password"
-          minLength={12}
+          minLength={8}
           className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-app)] px-3 py-2 text-sm text-[var(--color-app-fg)] focus:border-[var(--color-accent)] focus:outline-none"
         />
       </Field>

@@ -172,6 +172,80 @@
       }
     }
   },
+  "backups": {
+    "title": "备份",
+    "subtitle": "所有已注册实例的最近备份记录。",
+    "actions": {
+      "refresh": "刷新",
+      "filter_all": "全部实例",
+      "run": "执行备份",
+      "running": "执行中……"
+    },
+    "empty": {
+      "title": "尚无备份记录",
+      "body": "请在实例详情页面触发首次备份。"
+    },
+    "columns": {
+      "run_id": "Run ID",
+      "instance": "实例",
+      "mode": "模式",
+      "status": "状态",
+      "size": "大小",
+      "started_at": "开始时间",
+      "duration": "耗时",
+      "triggered_by": "触发"
+    },
+    "status": {
+      "queued": "排队中",
+      "running": "执行中",
+      "succeeded": "成功",
+      "failed": "失败",
+      "canceled": "已取消"
+    },
+    "detail": {
+      "back": "← 返回备份列表",
+      "summary": "概要",
+      "fields": {
+        "id": "Run ID",
+        "instance_id": "实例",
+        "mode": "模式",
+        "status": "状态",
+        "size": "总大小",
+        "started_at": "开始",
+        "finished_at": "结束",
+        "duration": "耗时",
+        "triggered_by": "触发",
+        "created_at": "创建时间",
+        "error_message": "错误信息"
+      },
+      "artifacts": {
+        "title": "构件",
+        "empty": "此次执行未产生构件。",
+        "columns": {
+          "object_key": "对象路径",
+          "storage": "存储",
+          "size": "大小",
+          "compression": "压缩",
+          "checksum": "校验和"
+        }
+      },
+      "errors": {
+        "load": "无法加载备份信息。",
+        "not_found": "备份不存在。"
+      }
+    },
+    "run": {
+      "success": "备份成功 — 运行 {{runId}}",
+      "errors": {
+        "backup_failed": "备份未能完成。",
+        "not_found": "未找到实例。",
+        "generic": "无法执行备份。"
+      }
+    },
+    "errors": {
+      "load": "无法加载备份列表。"
+    }
+  },
   "setup": {
     "title": "初始化 Redivisor",
     "subtitle": "首次安装 — 完成以下步骤以创建管理员账户并设置基础项。",
@@ -210,7 +284,7 @@
       "display_name": "显示名称",
       "email": "电子邮箱",
       "password": "密码",
-      "password_hint": "至少 12 个字符。",
+      "password_hint": "至少 8 个字符。",
       "submitting": "正在创建账户……"
     },
     "errors": {

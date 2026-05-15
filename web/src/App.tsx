@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next';
 import type { ReactElement } from 'react';
 
 import { AppShell } from '@/components/AppShell';
+import { BackupsPage } from '@/routes/BackupsPage';
 import { HomePage } from '@/routes/HomePage';
 import { InstanceDetailPage } from '@/routes/InstanceDetailPage';
 import { InstancesPage } from '@/routes/InstancesPage';
 import { LoginPage } from '@/routes/LoginPage';
 import { SetupWizard } from '@/routes/SetupWizard';
-import { ComingSoonPage } from '@/routes/ComingSoonPage';
 import { AuthProvider, useAuth } from '@/lib/auth';
 
 export function App() {
@@ -50,7 +50,7 @@ function AppRoutes() {
           <Route index element={<HomePage />} />
           <Route path="instances" element={<InstancesPage />} />
           <Route path="instances/:id" element={<InstanceDetailPage />} />
-          <Route path="backups" element={<ComingSoonPage titleKey="nav.backups" />} />
+          <Route path="backups" element={<BackupsPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

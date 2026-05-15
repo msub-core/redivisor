@@ -141,6 +141,45 @@ export interface PingResult {
   info: Record<string, string>;
 }
 
+// --- Backups ---------------------------------------------------------
+
+export type BackupMode = 'rdb' | 'dump';
+export type BackupStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'canceled';
+
+export interface BackupArtifact {
+  id: string;
+  object_key: string;
+  storage_kind: string;
+  size_bytes: number;
+  checksum_algo: string;
+  checksum_hex: string;
+  compression: string;
+  created_at: string;
+}
+
+export interface BackupRun {
+  id: string;
+  instance_id: string;
+  mode: BackupMode;
+  status: BackupStatus;
+  bytes_total: number;
+  artifacts_count: number;
+  started_at?: string;
+  finished_at?: string;
+  error_message?: string;
+  triggered_by: string;
+  created_at: string;
+  artifacts?: BackupArtifact[];
+}
+
+export interface BackupRunResult {
+  run_id: string;
+  artifact_id: string;
+  object_key: string;
+  size_bytes: number;
+  checksum: string;
+}
+
 // --- Endpoint helpers -------------------------------------------------
 
 export const api = {
@@ -170,5 +209,21 @@ export const api = {
       apiFetch<PingResult>(`/api/v1/instances/${encodeURIComponent(id)}/ping`, {
         method: 'POST',
       }),
+  },
+
+  backups: {
+    list: (params?: { instance?: string; limit?: number }) => {
+      const qs = new URLSearchParams();
+      if (params?.instance) qs.set('instance', params.instance);
+      if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+      const suffix = qs.toString() ? `?${qs.toString()}` : '';
+      return apiFetch<BackupRun[]>(`/api/v1/backups${suffix}`);
+    },
+    get: (id: string) => apiFetch<BackupRun>(`/api/v1/backups/${encodeURIComponent(id)}`),
+    runForInstance: (instanceID: string, body?: { triggered_by?: string }) =>
+      apiFetch<BackupRunResult>(
+        `/api/v1/instances/${encodeURIComponent(instanceID)}/backups`,
+        body ? { method: 'POST', body } : { method: 'POST' },
+      ),
   },
 };

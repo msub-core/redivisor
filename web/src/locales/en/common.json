@@ -172,6 +172,80 @@
       }
     }
   },
+  "backups": {
+    "title": "Backups",
+    "subtitle": "Recent backup runs across every registered instance.",
+    "actions": {
+      "refresh": "Refresh",
+      "filter_all": "All instances",
+      "run": "Run backup",
+      "running": "Running…"
+    },
+    "empty": {
+      "title": "No backups yet",
+      "body": "Open an instance and trigger a backup from its detail page."
+    },
+    "columns": {
+      "run_id": "Run ID",
+      "instance": "Instance",
+      "mode": "Mode",
+      "status": "Status",
+      "size": "Size",
+      "started_at": "Started",
+      "duration": "Duration",
+      "triggered_by": "Trigger"
+    },
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "canceled": "Canceled"
+    },
+    "detail": {
+      "back": "← Back to backups",
+      "summary": "Summary",
+      "fields": {
+        "id": "Run ID",
+        "instance_id": "Instance",
+        "mode": "Mode",
+        "status": "Status",
+        "size": "Total size",
+        "started_at": "Started",
+        "finished_at": "Finished",
+        "duration": "Duration",
+        "triggered_by": "Trigger",
+        "created_at": "Created",
+        "error_message": "Error"
+      },
+      "artifacts": {
+        "title": "Artifacts",
+        "empty": "No artifacts produced by this run.",
+        "columns": {
+          "object_key": "Object key",
+          "storage": "Storage",
+          "size": "Size",
+          "compression": "Compression",
+          "checksum": "Checksum"
+        }
+      },
+      "errors": {
+        "load": "Could not load the backup run.",
+        "not_found": "Backup run not found."
+      }
+    },
+    "run": {
+      "success": "Backup succeeded — run {{runId}}",
+      "errors": {
+        "backup_failed": "The backup did not complete.",
+        "not_found": "Instance not found.",
+        "generic": "Could not run the backup."
+      }
+    },
+    "errors": {
+      "load": "Could not load backups."
+    }
+  },
   "setup": {
     "title": "Set up Redivisor",
     "subtitle": "First-time install — follow these steps to create the admin account and pick the basics.",
@@ -210,7 +284,7 @@
       "display_name": "Display name",
       "email": "Email",
       "password": "Password",
-      "password_hint": "At least 12 characters.",
+      "password_hint": "At least 8 characters.",
       "submitting": "Creating account…"
     },
     "errors": {

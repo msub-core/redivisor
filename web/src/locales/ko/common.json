@@ -172,6 +172,80 @@
       }
     }
   },
+  "backups": {
+    "title": "백업",
+    "subtitle": "최근 실행된 백업 작업 목록입니다.",
+    "actions": {
+      "refresh": "새로고침",
+      "filter_all": "전체",
+      "run": "백업 실행",
+      "running": "실행 중..."
+    },
+    "empty": {
+      "title": "아직 실행된 백업이 없습니다",
+      "body": "인스턴스 상세 페이지에서 백업을 실행할 수 있습니다."
+    },
+    "columns": {
+      "run_id": "Run ID",
+      "instance": "인스턴스",
+      "mode": "모드",
+      "status": "상태",
+      "size": "크기",
+      "started_at": "시작 시각",
+      "duration": "소요 시간",
+      "triggered_by": "트리거"
+    },
+    "status": {
+      "queued": "대기",
+      "running": "실행 중",
+      "succeeded": "성공",
+      "failed": "실패",
+      "canceled": "취소"
+    },
+    "detail": {
+      "back": "← 백업 목록",
+      "summary": "요약",
+      "fields": {
+        "id": "Run ID",
+        "instance_id": "인스턴스",
+        "mode": "모드",
+        "status": "상태",
+        "size": "총 크기",
+        "started_at": "시작",
+        "finished_at": "종료",
+        "duration": "소요 시간",
+        "triggered_by": "트리거",
+        "created_at": "생성 시각",
+        "error_message": "오류 메시지"
+      },
+      "artifacts": {
+        "title": "아티팩트",
+        "empty": "이 실행에는 아티팩트가 없습니다.",
+        "columns": {
+          "object_key": "객체 경로",
+          "storage": "스토리지",
+          "size": "크기",
+          "compression": "압축",
+          "checksum": "체크섬"
+        }
+      },
+      "errors": {
+        "load": "백업 정보를 불러올 수 없습니다.",
+        "not_found": "존재하지 않는 백업입니다."
+      }
+    },
+    "run": {
+      "success": "백업 성공 — Run {{runId}}",
+      "errors": {
+        "backup_failed": "백업이 실패했습니다.",
+        "not_found": "인스턴스를 찾을 수 없습니다.",
+        "generic": "백업을 실행할 수 없습니다."
+      }
+    },
+    "errors": {
+      "load": "백업 목록을 불러올 수 없습니다."
+    }
+  },
   "setup": {
     "title": "Redivisor 초기 설정",
     "subtitle": "첫 부팅이라면 아래 단계를 따라 관리자 계정과 시스템 설정을 마쳐주세요.",
@@ -210,7 +284,7 @@
       "display_name": "표시 이름",
       "email": "이메일",
       "password": "비밀번호",
-      "password_hint": "12자 이상으로 설정해주세요.",
+      "password_hint": "8자 이상으로 설정해주세요.",
       "submitting": "계정 생성 중..."
     },
     "errors": {

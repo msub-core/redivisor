@@ -47,7 +47,7 @@ export function Modal({
           onClose();
         }
       }}
-      className="bg-transparent p-0 backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      className="m-auto bg-transparent p-0 backdrop:bg-black/50 backdrop:backdrop-blur-sm"
     >
       <div className="w-[min(36rem,calc(100vw-2rem))] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-xl">
         <div className="mb-4 flex items-start justify-between gap-4">

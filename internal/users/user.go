@@ -99,11 +99,9 @@ func (i NewUserInput) Validate() error {
 	return nil
 }
 
-// MinPasswordLength is the soft policy threshold. Stronger checks
-// (sequence/repetition/common-password lists) land in M2; for now we
-// surface the most common foot-gun and leave choosing a strong
-// password to the operator.
-const MinPasswordLength = 12
+// MinPasswordLength is the soft minimum. Stronger checks (common
+// passwords, sequences) are left to the operator.
+const MinPasswordLength = 8
 
 func validatePassword(pw string) error {
 	if len(pw) < MinPasswordLength {
