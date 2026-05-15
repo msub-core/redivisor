@@ -1,10 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
-import { api, ApiError, type Instance } from '@/lib/api';
 import { CreateInstanceDialog } from '@/components/CreateInstanceDialog';
+import { api, type ApiError, type Instance } from '@/lib/api';
 
 export function InstancesPage() {
   const { t } = useTranslation();
@@ -20,9 +20,7 @@ export function InstancesPage() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t('instances.title')}</h1>
-          <p className="mt-1 text-sm text-[var(--color-muted-fg)]">
-            {t('instances.subtitle')}
-          </p>
+          <p className="mt-1 text-sm text-[var(--color-muted-fg)]">{t('instances.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -43,20 +41,15 @@ export function InstancesPage() {
         </div>
       </header>
 
-      {isPending && (
-        <p className="text-sm text-[var(--color-muted-fg)]">{t('common.loading')}</p>
-      )}
+      {isPending && <p className="text-sm text-[var(--color-muted-fg)]">{t('common.loading')}</p>}
 
       {error && (
         <p className="text-sm text-[var(--color-danger)]" role="alert">
-          {t('instances.errors.load')}{' '}
-          <span className="font-mono text-xs">[{error.code}]</span>
+          {t('instances.errors.load')} <span className="font-mono text-xs">[{error.code}]</span>
         </p>
       )}
 
-      {data && data.length === 0 && (
-        <EmptyState onAdd={() => setShowCreate(true)} />
-      )}
+      {data && data.length === 0 && <EmptyState onAdd={() => setShowCreate(true)} />}
 
       {data && data.length > 0 && <InstancesTable items={data} />}
 
@@ -74,9 +67,7 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center">
       <h2 className="text-base font-semibold">{t('instances.empty.title')}</h2>
-      <p className="mt-1 text-sm text-[var(--color-muted-fg)]">
-        {t('instances.empty.body')}
-      </p>
+      <p className="mt-1 text-sm text-[var(--color-muted-fg)]">{t('instances.empty.body')}</p>
       <button
         type="button"
         onClick={onAdd}
@@ -101,7 +92,7 @@ function InstancesTable({ items }: { items: Instance[] }) {
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
       <table className="w-full text-sm">
-        <thead className="bg-[var(--color-app)] text-xs uppercase tracking-wider text-[var(--color-muted-fg)]">
+        <thead className="bg-[var(--color-app)] text-xs tracking-wider text-[var(--color-muted-fg)] uppercase">
           <tr>
             <Th>{t('instances.columns.name')}</Th>
             <Th>{t('instances.columns.topology')}</Th>
@@ -120,12 +111,10 @@ function InstancesTable({ items }: { items: Instance[] }) {
                 >
                   {inst.name}
                 </Link>
-                <div className="font-mono text-[10px] text-[var(--color-muted-fg)]">
-                  {inst.id}
-                </div>
+                <div className="font-mono text-[10px] text-[var(--color-muted-fg)]">{inst.id}</div>
               </Td>
               <Td>
-                <span className="rounded-full bg-[var(--color-muted)] px-2 py-0.5 text-[10px] uppercase tracking-wider">
+                <span className="rounded-full bg-[var(--color-muted)] px-2 py-0.5 text-[10px] tracking-wider uppercase">
                   {inst.topology}
                 </span>
               </Td>

@@ -1,10 +1,10 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 
-import { api, ApiError, type BackupRunResult, type Instance, type PingResult } from '@/lib/api';
 import { DeleteInstanceDialog } from '@/components/DeleteInstanceDialog';
+import { api, ApiError, type BackupRunResult, type Instance, type PingResult } from '@/lib/api';
 import { formatBytes } from '@/lib/format';
 
 export function InstanceDetailPage() {
@@ -44,16 +44,11 @@ export function InstanceDetailPage() {
     const notFound = detail.error.status === 404;
     return (
       <div className="mx-auto max-w-2xl">
-        <Link
-          to="/instances"
-          className="text-sm text-[var(--color-muted-fg)] hover:underline"
-        >
+        <Link to="/instances" className="text-sm text-[var(--color-muted-fg)] hover:underline">
           {t('instances.detail.back')}
         </Link>
         <p className="mt-6 text-sm text-[var(--color-danger)]" role="alert">
-          {notFound
-            ? t('instances.detail.errors.not_found')
-            : t('instances.detail.errors.load')}{' '}
+          {notFound ? t('instances.detail.errors.not_found') : t('instances.detail.errors.load')}{' '}
           <span className="font-mono text-xs">[{detail.error.code}]</span>
         </p>
       </div>
@@ -75,18 +70,13 @@ export function InstanceDetailPage() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       <div>
-        <Link
-          to="/instances"
-          className="text-sm text-[var(--color-muted-fg)] hover:underline"
-        >
+        <Link to="/instances" className="text-sm text-[var(--color-muted-fg)] hover:underline">
           {t('instances.detail.back')}
         </Link>
         <header className="mt-3 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{inst.name}</h1>
-            <p className="mt-1 font-mono text-xs text-[var(--color-muted-fg)]">
-              {inst.id}
-            </p>
+            <p className="mt-1 font-mono text-xs text-[var(--color-muted-fg)]">{inst.id}</p>
           </div>
           <button
             type="button"
@@ -99,12 +89,12 @@ export function InstanceDetailPage() {
       </div>
 
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--color-muted-fg)]">
+        <h2 className="text-sm font-semibold tracking-wider text-[var(--color-muted-fg)] uppercase">
           {t('instances.detail.summary')}
         </h2>
         <dl className="mt-4 grid grid-cols-[10rem_1fr] gap-y-3 text-sm">
           <Row label={t('instances.detail.fields.topology')}>
-            <span className="rounded-full bg-[var(--color-muted)] px-2 py-0.5 text-[10px] uppercase tracking-wider">
+            <span className="rounded-full bg-[var(--color-muted)] px-2 py-0.5 text-[10px] tracking-wider uppercase">
               {inst.topology}
             </span>
           </Row>
@@ -167,9 +157,7 @@ export function InstanceDetailPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">{t('backups.title')}</h2>
-            <p className="mt-1 text-sm text-[var(--color-muted-fg)]">
-              {t('backups.subtitle')}
-            </p>
+            <p className="mt-1 text-sm text-[var(--color-muted-fg)]">{t('backups.subtitle')}</p>
           </div>
           <button
             type="button"
@@ -253,7 +241,7 @@ function PingResultBlock({
     }
     return (
       <div className="mt-4 rounded-lg border border-[var(--color-success)]/30 bg-[var(--color-success)]/5 p-4">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--color-success)]">
+        <p className="mb-3 text-xs font-semibold tracking-wider text-[var(--color-success)] uppercase">
           {t('instances.detail.ping.ok')}
         </p>
         <dl className="grid grid-cols-[10rem_1fr] gap-y-2 text-sm">
@@ -323,18 +311,16 @@ function BackupRunResultBlock({
           {t('backups.run.success', { runId: state.data.run_id })}
         </p>
         <dl className="mt-3 grid grid-cols-[10rem_1fr] gap-y-2">
-          <dt className="text-[var(--color-muted-fg)]">
-            {t('backups.detail.fields.size')}
-          </dt>
+          <dt className="text-[var(--color-muted-fg)]">{t('backups.detail.fields.size')}</dt>
           <dd className="font-mono text-xs">{formatBytes(state.data.size_bytes)}</dd>
           <dt className="text-[var(--color-muted-fg)]">
             {t('backups.detail.artifacts.columns.object_key')}
           </dt>
-          <dd className="break-all font-mono text-xs">{state.data.object_key}</dd>
+          <dd className="font-mono text-xs break-all">{state.data.object_key}</dd>
           <dt className="text-[var(--color-muted-fg)]">
             {t('backups.detail.artifacts.columns.checksum')}
           </dt>
-          <dd className="break-all font-mono text-xs">{state.data.checksum}</dd>
+          <dd className="font-mono text-xs break-all">{state.data.checksum}</dd>
         </dl>
       </div>
     );

@@ -1,9 +1,9 @@
-import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useParams } from 'react-router-dom';
 
-import { api, ApiError, type BackupArtifact, type BackupRun, type Instance } from '@/lib/api';
 import { BackupStatusChip } from '@/components/BackupStatusChip';
+import { api, type ApiError, type BackupArtifact, type BackupRun, type Instance } from '@/lib/api';
 import { formatBytes, formatDuration } from '@/lib/format';
 
 export function BackupDetailPage() {
@@ -44,9 +44,7 @@ export function BackupDetailPage() {
           {t('backups.detail.back')}
         </Link>
         <p className="mt-6 text-sm text-[var(--color-danger)]" role="alert">
-          {notFound
-            ? t('backups.detail.errors.not_found')
-            : t('backups.detail.errors.load')}{' '}
+          {notFound ? t('backups.detail.errors.not_found') : t('backups.detail.errors.load')}{' '}
           <span className="font-mono text-xs">[{run.error.code}]</span>
         </p>
       </div>
@@ -76,10 +74,7 @@ export function BackupDetailPage() {
             <h1 className="font-mono text-xl font-semibold tracking-tight">{r.id}</h1>
             <p className="mt-1 text-sm text-[var(--color-muted-fg)]">
               {instance.data ? (
-                <Link
-                  to={`/instances/${instance.data.id}`}
-                  className="hover:underline"
-                >
+                <Link to={`/instances/${instance.data.id}`} className="hover:underline">
                   {instance.data.name}
                 </Link>
               ) : (
@@ -92,12 +87,12 @@ export function BackupDetailPage() {
       </div>
 
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--color-muted-fg)]">
+        <h2 className="text-sm font-semibold tracking-wider text-[var(--color-muted-fg)] uppercase">
           {t('backups.detail.summary')}
         </h2>
         <dl className="mt-4 grid grid-cols-[10rem_1fr] gap-y-3 text-sm">
           <Row label={t('backups.detail.fields.mode')}>
-            <span className="rounded-full bg-[var(--color-muted)] px-2 py-0.5 text-[10px] uppercase tracking-wider">
+            <span className="rounded-full bg-[var(--color-muted)] px-2 py-0.5 text-[10px] tracking-wider uppercase">
               {r.mode}
             </span>
           </Row>
@@ -111,9 +106,7 @@ export function BackupDetailPage() {
             <TimeCell value={r.finished_at} formatter={formatter} />
           </Row>
           <Row label={t('backups.detail.fields.duration')}>
-            <span className="font-mono text-xs">
-              {formatDuration(r.started_at, r.finished_at)}
-            </span>
+            <span className="font-mono text-xs">{formatDuration(r.started_at, r.finished_at)}</span>
           </Row>
           <Row label={t('backups.detail.fields.triggered_by')}>
             <span className="text-xs text-[var(--color-muted-fg)]">{r.triggered_by}</span>
@@ -125,7 +118,7 @@ export function BackupDetailPage() {
           </Row>
           {r.error_message && (
             <Row label={t('backups.detail.fields.error_message')}>
-              <span className="break-all text-xs text-[var(--color-danger)]">
+              <span className="text-xs break-all text-[var(--color-danger)]">
                 {r.error_message}
               </span>
             </Row>
@@ -134,7 +127,7 @@ export function BackupDetailPage() {
       </section>
 
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--color-muted-fg)]">
+        <h2 className="text-sm font-semibold tracking-wider text-[var(--color-muted-fg)] uppercase">
           {t('backups.detail.artifacts.title')}
         </h2>
 
@@ -155,7 +148,7 @@ function ArtifactsTable({ artifacts }: { artifacts: BackupArtifact[] }) {
   return (
     <div className="mt-4 overflow-hidden rounded-lg border border-[var(--color-border)]">
       <table className="w-full text-sm">
-        <thead className="bg-[var(--color-app)] text-xs uppercase tracking-wider text-[var(--color-muted-fg)]">
+        <thead className="bg-[var(--color-app)] text-xs tracking-wider text-[var(--color-muted-fg)] uppercase">
           <tr>
             <Th>{t('backups.detail.artifacts.columns.object_key')}</Th>
             <Th>{t('backups.detail.artifacts.columns.storage')}</Th>
@@ -168,10 +161,10 @@ function ArtifactsTable({ artifacts }: { artifacts: BackupArtifact[] }) {
           {artifacts.map((a) => (
             <tr key={a.id}>
               <Td>
-                <span className="break-all font-mono text-xs">{a.object_key}</span>
+                <span className="font-mono text-xs break-all">{a.object_key}</span>
               </Td>
               <Td>
-                <span className="rounded-full bg-[var(--color-muted)] px-2 py-0.5 text-[10px] uppercase tracking-wider">
+                <span className="rounded-full bg-[var(--color-muted)] px-2 py-0.5 text-[10px] tracking-wider uppercase">
                   {a.storage_kind}
                 </span>
               </Td>
@@ -182,7 +175,7 @@ function ArtifactsTable({ artifacts }: { artifacts: BackupArtifact[] }) {
                 <span className="text-xs">{a.compression}</span>
               </Td>
               <Td>
-                <code className="break-all font-mono text-[10px] text-[var(--color-muted-fg)]">
+                <code className="font-mono text-[10px] break-all text-[var(--color-muted-fg)]">
                   {a.checksum_algo}:{a.checksum_hex}
                 </code>
               </Td>
@@ -203,13 +196,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function TimeCell({
-  value,
-  formatter,
-}: {
-  value?: string;
-  formatter: Intl.DateTimeFormat;
-}) {
+function TimeCell({ value, formatter }: { value?: string; formatter: Intl.DateTimeFormat }) {
   if (!value) return <span className="text-[var(--color-muted-fg)]">—</span>;
   return (
     <span className="text-xs text-[var(--color-muted-fg)]">

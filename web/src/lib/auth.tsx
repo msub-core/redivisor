@@ -1,18 +1,7 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  type ReactNode,
-} from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, type ReactNode, useCallback, useContext, useMemo } from 'react';
 
-import {
-  api,
-  ApiError,
-  type CurrentUser,
-  type LoginRequest,
-} from '@/lib/api';
+import { api, ApiError, type CurrentUser, type LoginRequest } from '@/lib/api';
 
 // AuthState bundles the dashboard-wide auth view. We expose three
 // loadable signals: bootstrap status, the current user, and the helpers

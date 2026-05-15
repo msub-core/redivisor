@@ -1,10 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { api, ApiError, type BackupRun, type Instance } from '@/lib/api';
 import { BackupStatusChip } from '@/components/BackupStatusChip';
+import { api, type ApiError, type BackupRun, type Instance } from '@/lib/api';
 import { formatBytes, formatDuration } from '@/lib/format';
 
 export function BackupsPage() {
@@ -19,8 +19,7 @@ export function BackupsPage() {
 
   const runsQuery = useQuery<BackupRun[], ApiError>({
     queryKey: ['backups', { instance: instanceFilter }],
-    queryFn: () =>
-      api.backups.list(instanceFilter ? { instance: instanceFilter } : undefined),
+    queryFn: () => api.backups.list(instanceFilter ? { instance: instanceFilter } : undefined),
   });
 
   const instanceMap = useMemo(() => {
@@ -91,11 +90,7 @@ export function BackupsPage() {
       {runsQuery.data && runsQuery.data.length === 0 && <EmptyState />}
 
       {runsQuery.data && runsQuery.data.length > 0 && (
-        <BackupsTable
-          runs={runsQuery.data}
-          instances={instanceMap}
-          formatter={formatter}
-        />
+        <BackupsTable runs={runsQuery.data} instances={instanceMap} formatter={formatter} />
       )}
     </div>
   );
@@ -124,7 +119,7 @@ function BackupsTable({
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
       <table className="w-full text-sm">
-        <thead className="bg-[var(--color-app)] text-xs uppercase tracking-wider text-[var(--color-muted-fg)]">
+        <thead className="bg-[var(--color-app)] text-xs tracking-wider text-[var(--color-muted-fg)] uppercase">
           <tr>
             <Th>{t('backups.columns.run_id')}</Th>
             <Th>{t('backups.columns.instance')}</Th>
@@ -164,7 +159,7 @@ function BackupsTable({
                   )}
                 </Td>
                 <Td>
-                  <span className="rounded-full bg-[var(--color-muted)] px-2 py-0.5 text-[10px] uppercase tracking-wider">
+                  <span className="rounded-full bg-[var(--color-muted)] px-2 py-0.5 text-[10px] tracking-wider uppercase">
                     {run.mode}
                   </span>
                 </Td>

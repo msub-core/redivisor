@@ -1,8 +1,9 @@
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import type { ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 
 import { AppShell } from '@/components/AppShell';
+import { AuthProvider, useAuth } from '@/lib/auth';
 import { BackupDetailPage } from '@/routes/BackupDetailPage';
 import { BackupsPage } from '@/routes/BackupsPage';
 import { HomePage } from '@/routes/HomePage';
@@ -10,7 +11,6 @@ import { InstanceDetailPage } from '@/routes/InstanceDetailPage';
 import { InstancesPage } from '@/routes/InstancesPage';
 import { LoginPage } from '@/routes/LoginPage';
 import { SetupWizard } from '@/routes/SetupWizard';
-import { AuthProvider, useAuth } from '@/lib/auth';
 
 export function App() {
   return (

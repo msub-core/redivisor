@@ -34,8 +34,9 @@
   --color-warning: hsl(38 92% 50%);
   --color-danger: hsl(0 75% 55%);
 
-  --font-sans: 'Inter', 'SF Pro Text', system-ui, -apple-system, 'Pretendard',
-    'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif;
+  --font-sans:
+    'Inter', 'SF Pro Text', system-ui, -apple-system, 'Pretendard', 'Noto Sans KR',
+    'Apple SD Gothic Neo', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, monospace;
 }
 

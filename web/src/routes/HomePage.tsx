@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { api, ApiError, type VersionInfo } from '@/lib/api';
+import { api, type ApiError, type VersionInfo } from '@/lib/api';
 
 export function HomePage() {
   const { t } = useTranslation();
@@ -13,12 +13,8 @@ export function HomePage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t('home.title')}
-        </h1>
-        <p className="mt-1 text-sm text-[var(--color-muted-fg)]">
-          {t('home.subtitle')}
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('home.title')}</h1>
+        <p className="mt-1 text-sm text-[var(--color-muted-fg)]">{t('home.subtitle')}</p>
       </header>
 
       <section
@@ -26,21 +22,18 @@ export function HomePage() {
         className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-sm"
       >
         {isLoading && (
-          <p className="text-sm text-[var(--color-muted-fg)]">
-            {t('home.version.loading')}
-          </p>
+          <p className="text-sm text-[var(--color-muted-fg)]">{t('home.version.loading')}</p>
         )}
         {error && (
           <p className="text-sm text-[var(--color-danger)]">
-            {t('home.version.error')}{' '}
-            <span className="font-mono text-xs">[{error.code}]</span>
+            {t('home.version.error')} <span className="font-mono text-xs">[{error.code}]</span>
           </p>
         )}
         {data && <VersionTable info={data} />}
       </section>
 
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--color-muted-fg)]">
+        <h2 className="text-sm font-semibold tracking-wider text-[var(--color-muted-fg)] uppercase">
           {t('home.next.title')}
         </h2>
         <p className="mt-2 text-sm">{t('home.next.body')}</p>

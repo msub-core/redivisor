@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { TimezonePicker } from '@/components/TimezonePicker';
 import { api, ApiError, type CompleteSetupRequest } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { SUPPORTED_LOCALES, type Locale } from '@/lib/i18n';
+import { type Locale, SUPPORTED_LOCALES } from '@/lib/i18n';
 
 // StepKey identifies each wizard panel. The visible step list is built
 // from this set dynamically — when the backend tells us the setup token
@@ -55,18 +55,14 @@ export function SetupWizard() {
   // render before the status query resolves) we conservatively assume
   // it's required so the wizard never silently skips it.
   const steps = useMemo<StepKey[]>(
-    () =>
-      ALL_STEPS.filter(
-        (key) => key !== 'token' || auth.setupTokenRequired !== false,
-      ),
+    () => ALL_STEPS.filter((key) => key !== 'token' || auth.setupTokenRequired !== false),
     [auth.setupTokenRequired],
   );
   const stepCount = steps.length;
   // steps is built from ALL_STEPS minus 'token', so it always has at
   // least 'preferences'. The fallback keeps TypeScript honest about
   // the index lookup.
-  const currentKey: StepKey =
-    steps[Math.min(step, stepCount) - 1] ?? steps[0] ?? 'preferences';
+  const currentKey: StepKey = steps[Math.min(step, stepCount) - 1] ?? steps[0] ?? 'preferences';
 
   // Once the wizard finishes the bootstrap state flips; the parent
   // router will swap us out. Until then, redirect immediately if a
