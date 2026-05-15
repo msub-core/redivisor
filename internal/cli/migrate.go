@@ -28,7 +28,7 @@ func newMigrateCommand() *cobra.Command {
 			"metadata database. The database is created automatically if missing.",
 	}
 
-	cmd.PersistentFlags().StringVar(&opts.dataDir, "data-dir", "/var/lib/redivisor",
+	cmd.PersistentFlags().StringVar(&opts.dataDir, "data-dir", defaultDataDir(),
 		"Directory holding the redivisor metadata database.")
 	cmd.PersistentFlags().StringVar(&opts.dsn, "dsn", "",
 		"Override the metadata DSN. When set, --data-dir is ignored.")

@@ -35,7 +35,7 @@ func newInstanceCommand() *cobra.Command {
 			"sealed with AES-256-GCM before being written to the metadata database.",
 	}
 
-	cmd.PersistentFlags().StringVar(&opts.dataDir, "data-dir", "/var/lib/redivisor",
+	cmd.PersistentFlags().StringVar(&opts.dataDir, "data-dir", defaultDataDir(),
 		"Directory holding the redivisor metadata database.")
 	cmd.PersistentFlags().StringVar(&opts.dsn, "dsn", "",
 		"Override the metadata DSN. When set, --data-dir is ignored.")

@@ -21,8 +21,6 @@ type backupOptions struct {
 	storageBaseDir string
 }
 
-const defaultBackupBaseDir = "/var/lib/redivisor/backups"
-
 func newBackupCommand() *cobra.Command {
 	opts := &backupOptions{}
 
@@ -35,7 +33,7 @@ func newBackupCommand() *cobra.Command {
 
 	// Inherit the metadata DB and master key flags from the instance
 	// command so operators do not have to remember a second set.
-	cmd.PersistentFlags().StringVar(&opts.dataDir, "data-dir", "/var/lib/redivisor",
+	cmd.PersistentFlags().StringVar(&opts.dataDir, "data-dir", defaultDataDir(),
 		"Directory holding the redivisor metadata database.")
 	cmd.PersistentFlags().StringVar(&opts.dsn, "dsn", "",
 		"Override the metadata DSN. When set, --data-dir is ignored.")
@@ -43,7 +41,7 @@ func newBackupCommand() *cobra.Command {
 		"Environment variable holding the base64-encoded 32-byte master key.")
 	cmd.PersistentFlags().StringVar(&opts.masterKeyFile, "master-key-file", "",
 		"Path to a file with the base64-encoded 32-byte master key. Overrides --master-key-env when set.")
-	cmd.PersistentFlags().StringVar(&opts.storageBaseDir, "backup-dir", defaultBackupBaseDir,
+	cmd.PersistentFlags().StringVar(&opts.storageBaseDir, "backup-dir", defaultBackupDir(),
 		"Base directory for local backup artifacts (M1 stores RDB files here).")
 
 	cmd.AddCommand(

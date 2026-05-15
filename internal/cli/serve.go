@@ -52,9 +52,9 @@ func newServeCommand() *cobra.Command {
 	cmd.Flags().StringVar(&o.apiTokenEnv, "api-token-env", defaultAPITokenEnv,
 		"Environment variable holding the API bearer token. When the variable is "+
 			"unset or empty, the API only accepts loopback clients.")
-	cmd.Flags().StringVar(&o.backupDir, "backup-dir", defaultBackupBaseDir,
+	cmd.Flags().StringVar(&o.backupDir, "backup-dir", defaultBackupDir(),
 		"Base directory for local backup artifacts.")
-	cmd.Flags().StringVar(&o.dataDir, "data-dir", "/var/lib/redivisor",
+	cmd.Flags().StringVar(&o.dataDir, "data-dir", defaultDataDir(),
 		"Directory holding the redivisor metadata database.")
 	cmd.Flags().StringVar(&o.dsn, "dsn", "",
 		"Override the metadata DSN. When set, --data-dir is ignored.")
