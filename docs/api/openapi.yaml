@@ -1,0 +1,1031 @@
+openapi: 3.1.0
+info:
+  title: Redivisor API
+  version: 0.1.0
+  summary: HTTP API for the Redivisor Redis management and backup dashboard.
+  description: |
+    Redivisor exposes a small JSON-over-HTTP API used by the bundled
+    web dashboard, the CLI's `serve` mode, and any external automation.
+
+    ## Envelope
+
+    Every response — success or error — is wrapped in the same shape:
+
+    ```json
+    { "data": <payload>, "meta": { "request_id": "..." } }
+    { "error": { "code": "...", "message": "..." }, "meta": { "request_id": "..." } }
+    ```
+
+    Exactly one of `data` or `error` is set. `204 No Content` responses
+    have no body. The `request_id` value matches the `X-Request-Id`
+    header on the same response and the server log line, so a
+    user-visible error can always be correlated with server logs.
+
+    ## Authentication
+
+    Most `/api/v1` endpoints require authentication. The middleware
+    accepts whichever of these the deployment is configured for:
+
+    - **Bearer token** (`Authorization: Bearer ...`) — when the server
+      was started with `REDIVISOR_API_TOKEN` set (option B, "strict"
+      mode). In this mode session cookies and loopback exemptions are
+      ignored.
+    - **Session cookie** (`redivisor_session=...`, HttpOnly,
+      SameSite=Strict) — issued by `POST /api/v1/auth/login`.
+    - **Loopback exemption** — requests originating from 127.0.0.1 /
+      ::1 are allowed when no API token is configured. This makes
+      local operator tooling (CLI, scripts) painless without weakening
+      production deployments.
+
+    The `/api/v1/setup/*` endpoints and `POST /api/v1/auth/login` are
+    deliberately public; they're how a fresh install gets to a state
+    where authentication is possible.
+
+    ## Bootstrap (setup-required)
+
+    Before the first-run wizard is completed, every authenticated
+    endpoint returns `401 setup_required` so the dashboard knows to
+    redirect to `/setup`.
+
+  contact:
+    name: Redivisor maintainers
+    url: https://github.com/lee101570/redivisor
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local development (scripts/dev.sh default)
+  - url: https://{host}
+    description: Self-hosted deployment
+    variables:
+      host:
+        default: redivisor.example.com
+
+tags:
+  - name: Health
+    description: Liveness and readiness probes. Reachable without auth.
+  - name: Setup
+    description: First-run bootstrap wizard.
+  - name: Auth
+    description: Session login / logout / current user.
+  - name: Version
+    description: Build metadata for the running binary.
+  - name: Instances
+    description: Redis instance inventory and ad-hoc connection probes.
+  - name: Backups
+    description: RDB backup runs and their artifacts.
+
+paths:
+  /healthz:
+    get:
+      tags: [Health]
+      summary: Liveness probe.
+      description: |
+        Returns 200 as long as the process is up and serving. Does not
+        depend on any external state, so a transient database blip
+        never causes a liveness probe to fail.
+      operationId: getHealthz
+      security: []
+      responses:
+        "200":
+          description: Process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthEnvelope"
+
+  /readyz:
+    get:
+      tags: [Health]
+      summary: Readiness probe.
+      description: |
+        Returns 200 only when (a) `SetReady(true)` has been called
+        (server finished startup) AND (b) every registered checker
+        succeeds. Otherwise returns 503 with either an error envelope
+        (`not_ready`) or a data envelope whose values describe per-
+        checker status (`"ok"` or `"error: <message>"`).
+      operationId: getReadyz
+      security: []
+      responses:
+        "200":
+          description: Server is ready.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyEnvelope"
+        "503":
+          description: Server is not ready, or a checker failed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ErrorEnvelope"
+                  - $ref: "#/components/schemas/ReadyEnvelope"
+
+  /api/v1/version:
+    get:
+      tags: [Version]
+      summary: Build metadata for the running binary.
+      operationId: getVersion
+      responses:
+        "200":
+          description: Build info.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/setup/status:
+    get:
+      tags: [Setup]
+      summary: First-run wizard status.
+      description: |
+        Returns whether the install has completed the first-run wizard
+        and whether the caller needs to supply the setup token to
+        complete it. Loopback callers are exempt from the token
+        requirement (`token_required: false`).
+      operationId: getSetupStatus
+      security: []
+      responses:
+        "200":
+          description: Setup status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupStatusEnvelope"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/setup:
+    post:
+      tags: [Setup]
+      summary: Complete the first-run wizard.
+      description: |
+        Creates the initial admin account and stores the operator's
+        locale / timezone preferences. The setup token is required
+        unless the request originates from 127.0.0.1 / ::1.
+      operationId: completeSetup
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteSetupRequest"
+      responses:
+        "201":
+          description: Admin account created; setup complete.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupCompletedEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: Setup token missing or wrong.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Setup has already been completed on this install.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "415":
+          $ref: "#/components/responses/UnsupportedMedia"
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Exchange credentials for a session cookie.
+      description: |
+        Validates the email/password pair against the local user
+        store and, on success, issues a `redivisor_session` HttpOnly
+        cookie with `SameSite=Strict`. Cookie lifetime defaults to 7
+        days (configurable per build via `WithSessionLifetime`).
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login succeeded; session cookie set.
+          headers:
+            Set-Cookie:
+              description: |
+                Session cookie (`redivisor_session=<token>;
+                Path=/; HttpOnly; SameSite=Strict;
+                Secure (when TLS); Expires=<lifetime>`).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: Credentials rejected.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "415":
+          $ref: "#/components/responses/UnsupportedMedia"
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the caller's session and clear the cookie.
+      operationId: logout
+      responses:
+        "204":
+          description: Session revoked (or none was present); cookie cleared.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      summary: Return the currently logged-in user.
+      description: |
+        Returns the user attached to the session cookie. Bearer-token
+        and loopback callers are not associated with any specific user
+        and receive 401 `no_session` — the dashboard treats that as
+        "redirect to login".
+      operationId: me
+      responses:
+        "200":
+          description: Current user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/instances:
+    get:
+      tags: [Instances]
+      summary: List all registered Redis instances.
+      operationId: listInstances
+      responses:
+        "200":
+          description: Inventory snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstanceListEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [Instances]
+      summary: Register a new Redis instance.
+      description: |
+        Only the `standalone` topology is accepted in M1. Credentials
+        are encrypted at rest with the configured master key.
+      operationId: createInstance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInstanceRequest"
+      responses:
+        "201":
+          description: Instance created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstanceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: An instance with this name already exists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "415":
+          $ref: "#/components/responses/UnsupportedMedia"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/instances/{id}:
+    parameters:
+      - $ref: "#/components/parameters/InstanceID"
+    get:
+      tags: [Instances]
+      summary: Fetch one instance.
+      operationId: getInstance
+      responses:
+        "200":
+          description: Instance.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstanceEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Instances]
+      summary: Soft-delete an instance.
+      description: |
+        Marks the instance as deleted; existing backup history and
+        artifacts remain available for audit.
+      operationId: deleteInstance
+      responses:
+        "204":
+          description: Instance soft-deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/instances/{id}/ping:
+    post:
+      tags: [Instances]
+      summary: Open a fresh connection and probe the instance.
+      description: |
+        Dials the configured endpoint, runs `PING`, then `INFO`, and
+        returns a summarised view (version, role, uptime, connected
+        clients). Failures surface as `502 connect_failed` /
+        `ping_failed` / `info_failed`.
+      operationId: pingInstance
+      parameters:
+        - $ref: "#/components/parameters/InstanceID"
+      responses:
+        "200":
+          description: Ping succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PingEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          description: The Redis instance refused or failed the probe.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /api/v1/instances/{id}/backups:
+    post:
+      tags: [Backups]
+      summary: Run an ad-hoc RDB backup against an instance.
+      description: |
+        Opens a fresh replication connection (PSYNC), streams the RDB
+        snapshot through SHA-256 hashing, and stores it under the
+        configured backup destination. The request blocks until the
+        run finishes (M1 runs are synchronous); an async job queue is
+        planned for M2.
+      operationId: createBackupForInstance
+      parameters:
+        - $ref: "#/components/parameters/InstanceID"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBackupRequest"
+      responses:
+        "201":
+          description: Backup completed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupRunResultEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "415":
+          $ref: "#/components/responses/UnsupportedMedia"
+        "502":
+          description: |
+            The backup run failed. When the failure was recorded the
+            response body includes the run id in the error message so
+            the caller can `GET /api/v1/backups/{run_id}` for detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /api/v1/backups:
+    get:
+      tags: [Backups]
+      summary: List recent backup runs.
+      operationId: listBackups
+      parameters:
+        - in: query
+          name: instance
+          description: When set, limit results to backups of this instance.
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: limit
+          description: Maximum number of results (default 50).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 50
+      responses:
+        "200":
+          description: Recent runs, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupRunListEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/backups/{id}:
+    get:
+      tags: [Backups]
+      summary: Fetch one backup run with its artifacts.
+      operationId: getBackup
+      parameters:
+        - in: path
+          name: id
+          description: Backup run id.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Backup run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupRunEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        `Authorization: Bearer <REDIVISOR_API_TOKEN value>`. Used when
+        the server was started with the env var set. In bearer mode,
+        session cookies and loopback exemptions are ignored.
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: redivisor_session
+      description: |
+        HttpOnly, SameSite=Strict cookie issued by
+        `POST /api/v1/auth/login`. Default lifetime is 7 days.
+
+  parameters:
+    InstanceID:
+      in: path
+      name: id
+      description: Instance id (uuid).
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: The request was malformed or failed validation.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unauthorized:
+      description: |
+        No valid session, bearer token, or loopback exemption. Codes
+        include `unauthorized`, `setup_required`, `no_session`,
+        `bad_credentials`, `invalid_token`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    NotFound:
+      description: Resource not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    UnsupportedMedia:
+      description: Request body Content-Type was not `application/json`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+
+  schemas:
+    EnvelopeMeta:
+      type: object
+      required: [request_id]
+      properties:
+        request_id:
+          type: string
+          description: |
+            Mirrors the `X-Request-Id` response header and the server
+            log line, so a user-visible error can always be traced.
+
+    APIError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: |
+            Machine-readable identifier; mirrors the i18n message key
+            the dashboard uses for translation.
+          examples: [validation_failed, not_found, bad_credentials]
+        message:
+          type: string
+          description: Human-readable fallback (English).
+        details:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            Optional per-field validation messages (key = field name).
+
+    ErrorEnvelope:
+      type: object
+      required: [error, meta]
+      properties:
+        error:
+          $ref: "#/components/schemas/APIError"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    HealthEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          properties:
+            status:
+              type: string
+              examples: [ok]
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    ReadyEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties:
+            type: string
+            description: |
+              `"ok"` or `"error: <message>"`, keyed by checker name.
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    BuildInfo:
+      type: object
+      required: [version, commit, build_date, go_version, os, arch]
+      properties:
+        version:
+          type: string
+          examples: ["v0.1.0", "dev"]
+        commit:
+          type: string
+          examples: ["887f912"]
+        build_date:
+          type: string
+          examples: ["2026-05-18", "unknown"]
+        go_version:
+          type: string
+          examples: ["go1.23.0"]
+        os:
+          type: string
+          examples: ["linux", "darwin"]
+        arch:
+          type: string
+          examples: ["amd64", "arm64"]
+
+    VersionEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/BuildInfo"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    SetupStatus:
+      type: object
+      required: [completed, token_required]
+      properties:
+        completed:
+          type: boolean
+        token_required:
+          type: boolean
+          description: |
+            `false` when the caller is on loopback (the dashboard
+            hides the "paste the token" step). `true` for every
+            remote caller.
+
+    SetupStatusEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/SetupStatus"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    CompleteSetupRequest:
+      type: object
+      required: [email, display_name, password]
+      properties:
+        token:
+          type: string
+          description: |
+            Setup token printed by the server on first boot. Optional
+            for loopback callers; required for everyone else.
+        email:
+          type: string
+          format: email
+        display_name:
+          type: string
+        password:
+          type: string
+          format: password
+        locale:
+          type: string
+          description: BCP-47 tag (e.g. `ko`, `en`, `zh-CN`).
+          examples: ["ko", "en"]
+        timezone:
+          type: string
+          description: IANA timezone (e.g. `Asia/Seoul`, `UTC`).
+          examples: ["Asia/Seoul", "UTC"]
+
+    SetupCompletedEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [user_id]
+          properties:
+            user_id:
+              type: string
+              format: uuid
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    User:
+      type: object
+      required: [id, email, display_name, role, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        display_name:
+          type: string
+        role:
+          type: string
+          enum: [admin, operator, viewer]
+        locale:
+          type: string
+        timezone:
+          type: string
+        last_login_at:
+          type: [string, "null"]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    UserEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/User"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    Instance:
+      type: object
+      required: [id, name, topology, address, tags, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        topology:
+          type: string
+          enum: [standalone, sentinel, cluster]
+          description: |
+            M1 only supports `standalone`. The other values are
+            reserved for M3.
+        address:
+          type: string
+          description: |
+            Connection summary. For `standalone` this is `host:port`;
+            for `sentinel` the master name; for `cluster` the first
+            seed.
+        tags:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateInstanceRequest:
+      type: object
+      required: [name, addr]
+      properties:
+        name:
+          type: string
+        topology:
+          type: string
+          enum: [standalone]
+          default: standalone
+          description: |
+            Defaults to `standalone`. M1 rejects every other value
+            with `validation_failed`.
+        addr:
+          type: string
+          description: '`host:port` of the Redis instance.'
+          examples: ["127.0.0.1:6379", "redis.internal:6379"]
+        db:
+          type: integer
+          minimum: 0
+          default: 0
+        username:
+          type: string
+          description: Optional Redis ACL username.
+        password:
+          type: string
+          format: password
+          description: Optional password / ACL secret.
+        tags:
+          type: array
+          items:
+            type: string
+
+    InstanceEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/Instance"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    InstanceListEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Instance"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    PingResult:
+      type: object
+      required: [ping, info]
+      properties:
+        ping:
+          type: string
+          examples: [PONG]
+        info:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            Trimmed `INFO` response. Currently exposes
+            `redis_version`, `redis_mode`, `role`,
+            `uptime_in_seconds`, and `connected_clients`.
+
+    PingEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/PingResult"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    CreateBackupRequest:
+      type: object
+      properties:
+        triggered_by:
+          type: string
+          description: |
+            Identifier recorded in the run history. Defaults to `api`
+            when omitted.
+          examples: ["api", "user:alice", "scheduler"]
+
+    BackupRunResult:
+      type: object
+      required: [run_id, artifact_id, object_key, size_bytes, checksum]
+      properties:
+        run_id:
+          type: string
+          format: uuid
+        artifact_id:
+          type: string
+          format: uuid
+        object_key:
+          type: string
+          description: |
+            Storage path. Convention:
+            `redivisor/<instance_id>/<YYYY>/<MM>/<DD>/<run_id>.rdb`.
+        size_bytes:
+          type: integer
+          format: int64
+        checksum:
+          type: string
+          description: Hex-encoded SHA-256 of the RDB body.
+
+    BackupRunResultEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/BackupRunResult"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    BackupArtifact:
+      type: object
+      required:
+        - id
+        - object_key
+        - storage_kind
+        - size_bytes
+        - checksum_algo
+        - checksum_hex
+        - compression
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        object_key:
+          type: string
+        storage_kind:
+          type: string
+          enum: [local]
+          description: M1 only supports `local`.
+        size_bytes:
+          type: integer
+          format: int64
+        checksum_algo:
+          type: string
+          enum: [sha256]
+        checksum_hex:
+          type: string
+        compression:
+          type: string
+          enum: [none]
+          description: M1 stores artifacts uncompressed.
+        created_at:
+          type: string
+          format: date-time
+
+    BackupRun:
+      type: object
+      required:
+        - id
+        - instance_id
+        - mode
+        - status
+        - bytes_total
+        - artifacts_count
+        - triggered_by
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        instance_id:
+          type: string
+          format: uuid
+        mode:
+          type: string
+          enum: [rdb, dump]
+          description: |
+            `rdb` ships the full snapshot over the replication socket
+            (M1). `dump` is reserved for the M3 SCAN+DUMP path.
+        status:
+          type: string
+          enum: [queued, running, succeeded, failed, canceled]
+        bytes_total:
+          type: integer
+          format: int64
+        artifacts_count:
+          type: integer
+        started_at:
+          type: [string, "null"]
+          format: date-time
+        finished_at:
+          type: [string, "null"]
+          format: date-time
+        error_message:
+          type: string
+        triggered_by:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        artifacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupArtifact"
+          description: |
+            Populated by `GET /api/v1/backups/{id}` only.
+
+    BackupRunEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/BackupRun"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    BackupRunListEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupRun"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+security:
+  - bearerAuth: []
+  - sessionCookie: []

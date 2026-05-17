@@ -98,3 +98,18 @@ jobs:
 
       - name: Run govulncheck
         run: govulncheck ./...
+
+  openapi:
+    name: OpenAPI lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Lint docs/api/openapi.yaml
+        run: npx --yes @redocly/cli@latest lint docs/api/openapi.yaml --max-problems 100
