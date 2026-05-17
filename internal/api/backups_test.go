@@ -22,40 +22,36 @@ import (
 	"github.com/lee101570/redivisor/internal/store"
 )
 
-// backupFakeRedis is a redisx.Client whose LASTSAVE advances after
-// BGSAVE — enough for the engine's poll loop to complete.
+// backupFakeRedis is a redisx.Client that streams a fixed RDB body
+// when the engine asks for a dump. The other methods exist purely to
+// satisfy the interface.
 type backupFakeRedis struct {
-	baseline  time.Time
-	completed time.Time
-	bgSaved   bool
+	body []byte
 }
 
 func (f *backupFakeRedis) Ping(context.Context) (string, error) { return "PONG", nil }
 func (f *backupFakeRedis) Info(context.Context, ...string) (map[string]string, error) {
 	return map[string]string{}, nil
 }
-func (f *backupFakeRedis) ConfigGet(_ context.Context, param string) (map[string]string, error) {
-	switch param {
-	case "dir":
-		return map[string]string{"dir": "/var/lib/redis"}, nil
-	case "dbfilename":
-		return map[string]string{"dbfilename": "dump.rdb"}, nil
-	default:
-		return map[string]string{}, nil
-	}
+func (f *backupFakeRedis) ConfigGet(context.Context, string) (map[string]string, error) {
+	return map[string]string{}, nil
 }
-func (f *backupFakeRedis) BgSave(context.Context) (string, error) {
-	f.bgSaved = true
-	f.completed = f.baseline.Add(2 * time.Second)
-	return "Background saving started", nil
+func (f *backupFakeRedis) BgSave(context.Context) (string, error)      { return "OK", nil }
+func (f *backupFakeRedis) LastSave(context.Context) (time.Time, error) { return time.Time{}, nil }
+func (f *backupFakeRedis) Close() error                                { return nil }
+
+func (f *backupFakeRedis) DumpRDB(context.Context) (redisx.RDBStream, error) {
+	return &backupFakeStream{body: io.NopCloser(bytes.NewReader(f.body)), size: int64(len(f.body))}, nil
 }
-func (f *backupFakeRedis) LastSave(context.Context) (time.Time, error) {
-	if f.bgSaved {
-		return f.completed, nil
-	}
-	return f.baseline, nil
+
+type backupFakeStream struct {
+	body io.ReadCloser
+	size int64
 }
-func (f *backupFakeRedis) Close() error { return nil }
+
+func (s *backupFakeStream) Read(p []byte) (int, error) { return s.body.Read(p) }
+func (s *backupFakeStream) Close() error               { return s.body.Close() }
+func (s *backupFakeStream) Size() int64                { return s.size }
 
 var _ redisx.Client = (*backupFakeRedis)(nil)
 
@@ -105,17 +101,13 @@ func newBackupTestRig(t *testing.T) *backupTestRig {
 
 	runs := backup.NewRepository(s.DB())
 	rdbBody := []byte("REDIS0011fake-payload")
-	baseline := time.Date(2026, 5, 14, 0, 0, 0, 0, time.UTC)
 
 	engine, err := backup.NewEngine(backup.EngineConfig{
 		Inventory: invRepo,
 		Runs:      runs,
 		Storage:   local,
 		Connector: backup.ConnectorFunc(func(context.Context, inventory.Instance, inventory.Credentials) (redisx.Client, error) {
-			return &backupFakeRedis{baseline: baseline}, nil
-		}),
-		FileSource: backup.FileSourceFunc(func(string) (io.ReadCloser, error) {
-			return io.NopCloser(bytes.NewReader(rdbBody)), nil
+			return &backupFakeRedis{body: rdbBody}, nil
 		}),
 	})
 	if err != nil {

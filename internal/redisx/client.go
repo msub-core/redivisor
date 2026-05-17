@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 
@@ -53,11 +54,29 @@ type Client interface {
 	// BgSave triggers an asynchronous RDB snapshot. Returns the server
 	// status string (typically "Background saving started").
 	BgSave(ctx context.Context) (string, error)
-	// LastSave reports the timestamp of the last successful save. The
-	// backup engine polls this value to know when BGSAVE has finished.
+	// LastSave reports the timestamp of the last successful save.
 	LastSave(ctx context.Context) (time.Time, error)
+	// DumpRDB opens a streaming reader over the source's RDB snapshot,
+	// delivered via the Redis replication handshake (PSYNC). No
+	// filesystem access on either side is required. Callers MUST Close
+	// the returned stream; closing it terminates the replication
+	// connection and discards any commands the master may have started
+	// streaming after the RDB body.
+	DumpRDB(ctx context.Context) (RDBStream, error)
 	// Close releases the underlying connections.
 	Close() error
+}
+
+// RDBStream is the body of an RDB snapshot delivered over the
+// replication socket. Read returns the raw RDB bytes; Close terminates
+// the connection.
+type RDBStream interface {
+	io.ReadCloser
+	// Size reports the byte length of the body when the master delivered
+	// it as a length-prefixed bulk string. Returns -1 when the master
+	// used diskless EOF-marker framing — in that case the size is only
+	// known once the stream finishes.
+	Size() int64
 }
 
 // DialOptions tunes the connection. Zero values mean "use a sensible default".
@@ -106,9 +125,15 @@ func Connect(_ context.Context, inst inventory.Instance, creds inventory.Credent
 	}
 }
 
-// standaloneClient wraps a single-node *goredis.Client.
+// standaloneClient wraps a single-node *goredis.Client. The replication
+// connection used by DumpRDB is opened separately (raw net.Conn) so we
+// keep enough connection metadata to dial it.
 type standaloneClient struct {
-	rdb *goredis.Client
+	rdb      *goredis.Client
+	addr     string
+	username string
+	password string
+	dialOpts DialOptions
 }
 
 func newStandalone(cfg inventory.StandaloneConfig, creds inventory.Credentials, opts DialOptions) *standaloneClient {
@@ -123,6 +148,10 @@ func newStandalone(cfg inventory.StandaloneConfig, creds inventory.Credentials, 
 			WriteTimeout: opts.WriteTimeout,
 			PoolSize:     opts.PoolSize,
 		}),
+		addr:     cfg.Addr,
+		username: creds.Username,
+		password: creds.Password,
+		dialOpts: opts,
 	}
 }
 
@@ -158,6 +187,10 @@ func (c *standaloneClient) LastSave(ctx context.Context) (time.Time, error) {
 		return time.Time{}, err
 	}
 	return time.Unix(secs, 0), nil
+}
+
+func (c *standaloneClient) DumpRDB(ctx context.Context) (RDBStream, error) {
+	return openReplStream(ctx, c.addr, c.username, c.password, c.dialOpts)
 }
 
 func (c *standaloneClient) Close() error { return c.rdb.Close() }

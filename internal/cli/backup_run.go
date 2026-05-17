@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -10,18 +9,14 @@ import (
 )
 
 func newBackupRunCommand(parent *backupOptions) *cobra.Command {
-	var (
-		pollInterval time.Duration
-		pollTimeout  time.Duration
-		triggeredBy  string
-	)
+	var triggeredBy string
 
 	cmd := &cobra.Command{
 		Use:   "run <id|name>",
 		Short: "Run an ad-hoc RDB backup against the named instance.",
-		Long: "Triggers BGSAVE on the target instance, retrieves dump.rdb from the resolved " +
-			"on-disk path, and stores it under the local --backup-dir. M1 assumes redivisor " +
-			"can read the Redis dump file directly (shared volume / same host).",
+		Long: "Streams an RDB snapshot from the target instance over Redis's replication " +
+			"protocol (PSYNC) and stores it under the local --backup-dir. No filesystem " +
+			"access to the Redis host is required.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -46,9 +41,7 @@ func newBackupRunCommand(parent *backupOptions) *cobra.Command {
 			}
 
 			res, err := engine.Run(ctx, inst.ID, backup.RunOptions{
-				TriggeredBy:  triggeredBy,
-				PollInterval: pollInterval,
-				PollTimeout:  pollTimeout,
+				TriggeredBy: triggeredBy,
 			})
 			if err != nil {
 				if res.RunID != "" {
@@ -67,10 +60,6 @@ func newBackupRunCommand(parent *backupOptions) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().DurationVar(&pollInterval, "poll-interval", 200*time.Millisecond,
-		"How often to poll LASTSAVE while waiting for BGSAVE to finish.")
-	cmd.Flags().DurationVar(&pollTimeout, "poll-timeout", 10*time.Minute,
-		"Maximum time to wait for BGSAVE to finish.")
 	cmd.Flags().StringVar(&triggeredBy, "triggered-by", "cli",
 		"Identifier recorded in the audit/run history (e.g. cli, user:alice).")
 	return cmd

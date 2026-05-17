@@ -40,6 +40,9 @@ func (f *fakeRedis) BgSave(context.Context) (string, error) { return "Background
 func (f *fakeRedis) LastSave(context.Context) (time.Time, error) {
 	return time.Time{}, nil
 }
+func (f *fakeRedis) DumpRDB(context.Context) (redisx.RDBStream, error) {
+	return nil, errors.New("DumpRDB not used by these tests")
+}
 func (f *fakeRedis) Close() error { return nil }
 
 // Compile-time assertion that the fake satisfies the interface.

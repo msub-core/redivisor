@@ -19,92 +19,75 @@ import (
 	"github.com/lee101570/redivisor/internal/store"
 )
 
-// fakeClient implements redisx.Client. The state machine mimics a
-// well-behaved Redis: LASTSAVE only advances after a BGSAVE call.
+// fakeClient implements redisx.Client. DumpRDB returns a fixed body so
+// tests can assert on the bytes that flow through the engine. The
+// other Client methods exist only to satisfy the interface — the
+// engine no longer calls them.
 type fakeClient struct {
 	mu sync.Mutex
 
-	pingErr      error
-	configGetErr error
-	bgSaveErr    error
-	lastSaveErr  error
+	dumpBody []byte
+	dumpSize int64 // -1 for EOF-mode framing
+	dumpErr  error
 
-	dir        string
-	dbfilename string
-
-	baseline  time.Time
-	completed time.Time
-	bgSaved   bool
+	closed bool
 }
 
-func newFakeClient(dir, dbfile string, baseline time.Time) *fakeClient {
-	return &fakeClient{
-		dir:        dir,
-		dbfilename: dbfile,
-		baseline:   baseline,
-		completed:  baseline,
-	}
+func newFakeClient(body []byte) *fakeClient {
+	return &fakeClient{dumpBody: body, dumpSize: int64(len(body))}
 }
 
-func (f *fakeClient) Ping(_ context.Context) (string, error) {
-	return "PONG", f.pingErr
-}
-
+func (f *fakeClient) Ping(_ context.Context) (string, error) { return "PONG", nil }
 func (f *fakeClient) Info(_ context.Context, _ ...string) (map[string]string, error) {
-	return map[string]string{"redis_version": "fake"}, nil
+	return map[string]string{}, nil
 }
-
-func (f *fakeClient) ConfigGet(_ context.Context, param string) (map[string]string, error) {
-	if f.configGetErr != nil {
-		return nil, f.configGetErr
-	}
-	switch param {
-	case "dir":
-		return map[string]string{"dir": f.dir}, nil
-	case "dbfilename":
-		return map[string]string{"dbfilename": f.dbfilename}, nil
-	default:
-		return map[string]string{}, nil
-	}
+func (f *fakeClient) ConfigGet(_ context.Context, _ string) (map[string]string, error) {
+	return map[string]string{}, nil
 }
-
 func (f *fakeClient) BgSave(_ context.Context) (string, error) {
-	if f.bgSaveErr != nil {
-		return "", f.bgSaveErr
-	}
-	f.mu.Lock()
-	f.bgSaved = true
-	// Schedule LASTSAVE to advance shortly so the engine's poll picks it up.
-	f.completed = f.baseline.Add(2 * time.Second)
-	f.mu.Unlock()
 	return "Background saving started", nil
 }
+func (f *fakeClient) LastSave(_ context.Context) (time.Time, error) { return time.Time{}, nil }
 
-func (f *fakeClient) LastSave(_ context.Context) (time.Time, error) {
-	if f.lastSaveErr != nil {
-		return time.Time{}, f.lastSaveErr
-	}
+func (f *fakeClient) DumpRDB(_ context.Context) (redisx.RDBStream, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.bgSaved {
-		return f.completed, nil
+	if f.dumpErr != nil {
+		return nil, f.dumpErr
 	}
-	return f.baseline, nil
+	return &fakeStream{
+		body: io.NopCloser(bytes.NewReader(f.dumpBody)),
+		size: f.dumpSize,
+	}, nil
 }
 
-func (f *fakeClient) Close() error { return nil }
+func (f *fakeClient) Close() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.closed = true
+	return nil
+}
+
+// fakeStream satisfies redisx.RDBStream over an in-memory body.
+type fakeStream struct {
+	body io.ReadCloser
+	size int64
+}
+
+func (s *fakeStream) Read(p []byte) (int, error) { return s.body.Read(p) }
+func (s *fakeStream) Close() error               { return s.body.Close() }
+func (s *fakeStream) Size() int64                { return s.size }
 
 // Ensure the fake satisfies the interface at compile time.
 var _ redisx.Client = (*fakeClient)(nil)
 
 // setupEngine builds an Engine wired against an in-process metadata DB,
-// a tempdir-backed Local storage adapter, a fake client that owns a
-// single RDB file, and an in-memory FileSource.
+// a tempdir-backed Local storage adapter, and a fake client that
+// streams a single RDB body.
 func setupEngine(t *testing.T) (*Engine, string, string) {
 	t.Helper()
 	ctx := context.Background()
 
-	// store + migrations
 	dsn := filepath.Join(t.TempDir(), "metadata.db")
 	s, err := store.Open(ctx, store.Config{Driver: store.DriverSQLite, DSN: dsn})
 	if err != nil {
@@ -115,7 +98,6 @@ func setupEngine(t *testing.T) (*Engine, string, string) {
 		t.Fatalf("migrate up: %v", err)
 	}
 
-	// cipher + inventory
 	key := make([]byte, rcrypto.MasterKeyLen)
 	if _, err := io.ReadFull(rand.Reader, key); err != nil {
 		t.Fatalf("rand: %v", err)
@@ -132,19 +114,16 @@ func setupEngine(t *testing.T) (*Engine, string, string) {
 		t.Fatalf("inventory.Create: %v", err)
 	}
 
-	// local storage
 	local, err := storage.NewLocal(storage.LocalConfig{BaseDir: t.TempDir()})
 	if err != nil {
 		t.Fatalf("storage.NewLocal: %v", err)
 	}
 
-	// backup repo + engine
 	runs := NewRepository(s.DB())
 
 	rdbBody := []byte("REDIS0011\xfe\x00\xff" + strings.Repeat("payload", 100))
+	fake := newFakeClient(rdbBody)
 	baseline := time.Date(2026, 5, 13, 0, 0, 0, 0, time.UTC)
-	fake := newFakeClient("/var/lib/redis", "dump.rdb", baseline)
-	rdbPath := "/var/lib/redis/dump.rdb"
 
 	engine, err := NewEngine(EngineConfig{
 		Inventory: invRepo,
@@ -152,12 +131,6 @@ func setupEngine(t *testing.T) (*Engine, string, string) {
 		Storage:   local,
 		Connector: ConnectorFunc(func(_ context.Context, _ inventory.Instance, _ inventory.Credentials) (redisx.Client, error) {
 			return fake, nil
-		}),
-		FileSource: FileSourceFunc(func(p string) (io.ReadCloser, error) {
-			if p != rdbPath {
-				return nil, errors.New("unexpected path: " + p)
-			}
-			return io.NopCloser(bytes.NewReader(rdbBody)), nil
 		}),
 		Now: func() time.Time { return baseline.Add(3 * time.Second) },
 	})
@@ -172,10 +145,7 @@ func TestEngineRunHappyPath(t *testing.T) {
 	ctx := context.Background()
 	engine, instanceID, rdbBody := setupEngine(t)
 
-	res, err := engine.Run(ctx, instanceID, RunOptions{
-		PollInterval: 5 * time.Millisecond,
-		PollTimeout:  2 * time.Second,
-	})
+	res, err := engine.Run(ctx, instanceID, RunOptions{})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -185,13 +155,11 @@ func TestEngineRunHappyPath(t *testing.T) {
 	if res.Size != int64(len(rdbBody)) {
 		t.Errorf("Size = %d, want %d", res.Size, len(rdbBody))
 	}
-	// Object key follows the documented convention.
 	want := "redivisor/" + instanceID + "/2026/05/13/" + res.RunID + ".rdb"
 	if res.ObjectKey != want {
 		t.Errorf("ObjectKey = %q, want %q", res.ObjectKey, want)
 	}
 
-	// Run row is marked succeeded with bytes_total set.
 	run, arts, err := engine.cfg.Runs.Get(ctx, res.RunID)
 	if err != nil {
 		t.Fatalf("Get: %v", err)
@@ -206,7 +174,6 @@ func TestEngineRunHappyPath(t *testing.T) {
 		t.Fatalf("expected 1 artifact, got %d", len(arts))
 	}
 
-	// Body in storage matches the source.
 	r, _, err := engine.cfg.Storage.Get(ctx, res.ObjectKey)
 	if err != nil {
 		t.Fatalf("storage.Get: %v", err)
@@ -218,26 +185,45 @@ func TestEngineRunHappyPath(t *testing.T) {
 	}
 }
 
-func TestEngineFailsWhenBGSaveErrors(t *testing.T) {
+func TestEngineRunDisklessEOFMode(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	engine, instanceID, _ := setupEngine(t)
 
-	// Reach into the (single, in-package) fake and induce a BGSAVE error.
-	originalConnector := engine.cfg.Connector
-	failing := newFakeClient("/var/lib/redis", "dump.rdb", time.Now())
-	failing.bgSaveErr = errors.New("LOADING Redis is loading the dataset in memory")
+	// Swap in a client that mimics the diskless path: Size() == -1.
+	rdbBody := []byte("REDIS-diskless-payload")
+	fake := newFakeClient(rdbBody)
+	fake.dumpSize = -1
+	engine.cfg.Connector = ConnectorFunc(func(_ context.Context, _ inventory.Instance, _ inventory.Credentials) (redisx.Client, error) {
+		return fake, nil
+	})
+
+	res, err := engine.Run(ctx, instanceID, RunOptions{})
+	if err != nil {
+		t.Fatalf("Run (diskless): %v", err)
+	}
+	if res.Size != int64(len(rdbBody)) {
+		t.Errorf("Size = %d, want %d (storage should report actual bytes)", res.Size, len(rdbBody))
+	}
+}
+
+func TestEngineFailsWhenDumpErrors(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	engine, instanceID, _ := setupEngine(t)
+
+	failing := newFakeClient(nil)
+	failing.dumpErr = errors.New("LOADING Redis is loading the dataset in memory")
 	engine.cfg.Connector = ConnectorFunc(func(_ context.Context, _ inventory.Instance, _ inventory.Credentials) (redisx.Client, error) {
 		return failing, nil
 	})
-	t.Cleanup(func() { engine.cfg.Connector = originalConnector })
 
-	_, err := engine.Run(ctx, instanceID, RunOptions{
-		PollInterval: 5 * time.Millisecond,
-		PollTimeout:  100 * time.Millisecond,
-	})
+	_, err := engine.Run(ctx, instanceID, RunOptions{})
 	if err == nil {
-		t.Fatal("expected BGSAVE failure")
+		t.Fatal("expected dump failure")
+	}
+	if !strings.Contains(err.Error(), "dump RDB") {
+		t.Errorf("error %q should mention dump RDB", err.Error())
 	}
 }
 
@@ -246,7 +232,6 @@ func TestEngineRejectsNonStandalone(t *testing.T) {
 	ctx := context.Background()
 	engine, _, _ := setupEngine(t)
 
-	// Register a Sentinel instance directly so the engine has to reject it.
 	id, err := engine.cfg.Inventory.Create(ctx, inventory.Instance{
 		Name:     "sentinel-mock",
 		Topology: inventory.TopologySentinel,
