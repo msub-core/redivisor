@@ -86,14 +86,19 @@ func (h *AuthHandler) Routes(mw func(http.Handler) http.Handler) chi.Router {
 
 // --- handlers ---------------------------------------------------------
 
+// loginRequest accepts either a username or an email under the same
+// `identifier` key. The legacy `email` key is still honored so older
+// clients (and curl recipes in the docs) continue to work.
 type loginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
+	Identifier string `json:"identifier"`
+	Email      string `json:"email"`
+	Password   string `json:"password"`
 }
 
 type userDTO struct {
 	ID          string     `json:"id"`
-	Email       string     `json:"email"`
+	Username    string     `json:"username"`
+	Email       string     `json:"email,omitempty"`
 	DisplayName string     `json:"display_name"`
 	Role        string     `json:"role"`
 	Locale      string     `json:"locale,omitempty"`
@@ -105,6 +110,7 @@ type userDTO struct {
 func toUserDTO(u *users.User) userDTO {
 	return userDTO{
 		ID:          u.ID,
+		Username:    u.Username,
 		Email:       u.Email,
 		DisplayName: u.DisplayName,
 		Role:        string(u.Role),
@@ -121,17 +127,21 @@ func (h *AuthHandler) login(w http.ResponseWriter, r *http.Request) {
 		writeDecodeError(w, r, err)
 		return
 	}
-	if req.Email == "" || req.Password == "" {
+	identifier := strings.TrimSpace(req.Identifier)
+	if identifier == "" {
+		identifier = strings.TrimSpace(req.Email)
+	}
+	if identifier == "" || req.Password == "" {
 		WriteValidationError(w, r, "missing credentials", map[string]string{
-			"email":    "is required",
-			"password": "is required",
+			"identifier": "is required",
+			"password":   "is required",
 		})
 		return
 	}
 
-	user, err := h.users.ByEmail(r.Context(), req.Email)
+	user, err := h.users.ByIdentifier(r.Context(), identifier)
 	if err != nil {
-		// Run the bcrypt comparison anyway so a "no such email" answer
+		// Run the bcrypt comparison anyway so a "no such account" answer
 		// doesn't return faster than "wrong password" and leak the
 		// existence of an account.
 		if errors.Is(err, users.ErrNotFound) {
@@ -219,7 +229,7 @@ func (h *AuthHandler) me(w http.ResponseWriter, r *http.Request) {
 
 func writeBadCredentials(w http.ResponseWriter, r *http.Request) {
 	WriteError(w, r, http.StatusUnauthorized, "bad_credentials",
-		"email or password is incorrect")
+		"username/email or password is incorrect")
 }
 
 // clientIP returns the request's remote IP without the port. Falls

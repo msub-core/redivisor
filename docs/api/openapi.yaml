@@ -682,16 +682,22 @@ components:
 
     CompleteSetupRequest:
       type: object
-      required: [email, display_name, password]
+      required: [username, display_name, password]
       properties:
         token:
           type: string
           description: |
             Setup token printed by the server on first boot. Optional
             for loopback callers; required for everyone else.
+        username:
+          type: string
+          description: |
+            Primary login identifier. 3–32 chars from `[A-Za-z0-9._-]`.
+            Stored lowercased; matching is case-insensitive.
         email:
           type: string
           format: email
+          description: Optional contact metadata.
         display_name:
           type: string
         password:
@@ -722,25 +728,40 @@ components:
 
     LoginRequest:
       type: object
-      required: [email, password]
+      required: [password]
+      description: |
+        Either `identifier` (username or email — backend resolves
+        whichever matches) or the legacy `email` field is required.
+        New clients should prefer `identifier`.
       properties:
+        identifier:
+          type: string
+          description: Username or email.
         email:
           type: string
           format: email
+          description: Legacy alias for `identifier`. Honored for back-compat.
+          deprecated: true
         password:
           type: string
           format: password
 
     User:
       type: object
-      required: [id, email, display_name, role, created_at]
+      required: [id, username, display_name, role, created_at]
       properties:
         id:
           type: string
           format: uuid
+        username:
+          type: string
+          description: |
+            Primary login identifier. 3–32 characters from
+            `[A-Za-z0-9._-]`, stored lowercased.
         email:
           type: string
           format: email
+          description: Optional contact metadata.
         display_name:
           type: string
         role:

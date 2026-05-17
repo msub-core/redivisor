@@ -72,19 +72,20 @@ function TimezoneDialog({
   onApply: (next: string) => void;
 }) {
   const { t } = useTranslation();
-  const [query, setQuery] = useState(initialValue);
+  const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // Reset the input whenever the dialog reopens so it reflects the
-  // currently committed value rather than stale typing.
+  // Reset the input on every reopen — starting from empty so the user
+  // sees the full list (highlighting their current pick) instead of a
+  // pre-filtered view that hides everything except the committed value.
   useEffect(() => {
     if (open) {
-      setQuery(initialValue);
+      setQuery('');
       // Defer focus so the native <dialog> finishes its open animation.
       const id = requestAnimationFrame(() => inputRef.current?.focus());
       return () => cancelAnimationFrame(id);
     }
-  }, [open, initialValue]);
+  }, [open]);
 
   const allZones = useMemo(() => listTimezones(), []);
   const filtered = useMemo(() => filterZones(allZones, query), [allZones, query]);

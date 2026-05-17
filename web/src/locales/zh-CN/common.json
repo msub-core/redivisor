@@ -61,12 +61,13 @@
   "login": {
     "title": "登录",
     "subtitle": "登录 Redivisor 管理控制台。",
-    "email": "电子邮箱",
+    "identifier": "账号或邮箱",
+    "identifier_placeholder": "username 或 you@example.com",
     "password": "密码",
     "submit": "登录",
     "submitting": "登录中……",
     "error": {
-      "bad_credentials": "邮箱或密码不正确。",
+      "bad_credentials": "账号/邮箱或密码不正确。",
       "network": "无法连接到服务器。",
       "generic": "登录失败。"
     }
@@ -282,8 +283,13 @@
       "title": "创建管理员账户",
       "body": "第一位用户将自动获得 admin 角色。",
       "display_name": "显示名称",
+      "username": "账号 ID",
+      "username_placeholder": "例如:admin",
+      "username_hint": "3–32 位,仅限字母、数字、'.'、'_'、'-'。不区分大小写。",
       "email": "电子邮箱",
+      "email_optional": "电子邮箱(可选)",
       "password": "密码",
+      "password_confirm": "确认密码",
       "password_hint": "至少 8 个字符。",
       "submitting": "正在创建账户……"
     },
@@ -300,7 +306,7 @@
     }
   },
   "errors": {
-    "bad_credentials": "电子邮件或密码不正确。",
+    "bad_credentials": "账号/邮箱或密码不正确。",
     "already_exists": "该名称已被使用。",
     "validation_failed": "提交的内容不合法。",
     "invalid_token": "初始化令牌无效或已过期。",
@@ -331,7 +337,9 @@
     "errors": {
       "required": "此项为必填项。",
       "email": "请输入有效的电子邮件地址。",
+      "username": "3–32 位,仅限字母、数字、'.'、'_'、'-'。",
       "password_min": "密码至少需要 8 个字符。",
+      "password_mismatch": "两次输入的密码不一致。",
       "integer_min_zero": "请输入大于等于 0 的整数。",
       "name_mismatch": "名称不匹配。"
     }

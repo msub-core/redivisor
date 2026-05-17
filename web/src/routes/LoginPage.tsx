@@ -19,7 +19,7 @@ export function LoginPage() {
   const auth = useAuth();
 
   const form = useZodForm(loginSchema, {
-    defaultValues: { email: '', password: '' },
+    defaultValues: { identifier: '', password: '' },
   });
 
   // auth.login() is itself a mutation; the QueryClient default
@@ -28,7 +28,7 @@ export function LoginPage() {
   // submit-button loading state derived from form.formState.
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      await auth.login({ email: values.email.trim(), password: values.password });
+      await auth.login({ identifier: values.identifier.trim(), password: values.password });
       navigate('/', { replace: true });
     } catch (err) {
       applyApiErrors(form, err);
@@ -48,8 +48,18 @@ export function LoginPage() {
           <form onSubmit={onSubmit} className="flex flex-col gap-4">
             <h2 className="text-base font-semibold">{t('login.title')}</h2>
 
-            <Field label={t('login.email')} error={fieldError(form.formState.errors.email, t)}>
-              <Input type="email" autoFocus autoComplete="email" {...form.register('email')} />
+            <Field
+              label={t('login.identifier')}
+              error={fieldError(form.formState.errors.identifier, t)}
+            >
+              <Input
+                type="text"
+                autoFocus
+                autoComplete="username"
+                spellCheck={false}
+                placeholder={t('login.identifier_placeholder')}
+                {...form.register('identifier')}
+              />
             </Field>
 
             <Field

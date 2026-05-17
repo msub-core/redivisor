@@ -53,6 +53,7 @@ func newAuthRig(t *testing.T) *authRig {
 	authAPI := NewAuthHandler(usersRepo, sessionsRepo)
 
 	adminID, err := usersRepo.Create(ctx, users.NewUserInput{
+		Username:    "admin",
 		Email:       "admin@example.com",
 		DisplayName: "Admin",
 		Password:    "longenoughpassword",
@@ -82,8 +83,8 @@ func newAuthRig(t *testing.T) *authRig {
 	}
 }
 
-func loginRequestFor(email, password string) *http.Request {
-	body := bytes.NewBufferString(`{"email":"` + email + `","password":"` + password + `"}`)
+func loginRequestFor(identifier, password string) *http.Request {
+	body := bytes.NewBufferString(`{"identifier":"` + identifier + `","password":"` + password + `"}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", body)
 	// Non-loopback so we know it's the session, not the loopback rule,
 	// that lets us in.
@@ -125,7 +126,7 @@ func TestLoginHappyPathIssuesCookie(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if resp.Data.Email != "admin@example.com" || resp.Data.Role != "admin" {
+	if resp.Data.Username != "admin" || resp.Data.Email != "admin@example.com" || resp.Data.Role != "admin" {
 		t.Errorf("unexpected user DTO: %+v", resp.Data)
 	}
 	if resp.Data.LastLoginAt == nil {
@@ -270,7 +271,7 @@ func TestTokenModeIgnoresSessionCookie(t *testing.T) {
 	sessionsRepo := users.NewSessionRepository(s.DB())
 	authAPI := NewAuthHandler(usersRepo, sessionsRepo)
 	uid, err := usersRepo.Create(ctx, users.NewUserInput{
-		Email: "admin@example.com", DisplayName: "A",
+		Username: "admin", Email: "admin@example.com", DisplayName: "A",
 		Password: "longenoughpassword", Role: users.RoleAdmin,
 	})
 	if err != nil {

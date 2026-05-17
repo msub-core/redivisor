@@ -110,6 +110,7 @@ func TestSetupCompleteHappyPath(t *testing.T) {
 
 	payload := fmt.Sprintf(`{
 		"token": %q,
+		"username": "admin",
 		"email": "admin@example.com",
 		"display_name": "Admin",
 		"password": "longenoughpassword",
@@ -152,7 +153,7 @@ func TestSetupRejectsWrongToken(t *testing.T) {
 		t.Fatalf("EnsureToken: %v", err)
 	}
 
-	payload := `{"token":"wrong","email":"a@b.co","display_name":"x","password":"longenoughpassword"}`
+	payload := `{"token":"wrong","username":"admin","email":"a@b.co","display_name":"x","password":"longenoughpassword"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/setup", bytes.NewBufferString(payload))
 	req.RemoteAddr = "127.0.0.1:55555"
 	req.Header.Set("Content-Type", "application/json")
@@ -176,7 +177,7 @@ func TestSetupRejectsSecondCompletion(t *testing.T) {
 
 	// First completion.
 	first := fmt.Sprintf(`{
-		"token": %q, "email": "admin@example.com", "display_name": "A",
+		"token": %q, "username": "admin", "email": "admin@example.com", "display_name": "A",
 		"password": "longenoughpassword"
 	}`, token)
 	rec := httptest.NewRecorder()
@@ -204,7 +205,7 @@ func TestSetupValidationErrors(t *testing.T) {
 	// path must reject it before the service ever runs. (Loopback
 	// callers are exempt; see TestSetupLoopbackExempt.)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/setup",
-		bytes.NewBufferString(`{"email":"a@b.co","display_name":"x","password":"longenoughpassword"}`))
+		bytes.NewBufferString(`{"username":"admin","email":"a@b.co","display_name":"x","password":"longenoughpassword"}`))
 	req.RemoteAddr = "203.0.113.10:55555"
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -264,6 +265,7 @@ func TestSetupLoopbackExempt(t *testing.T) {
 	// token at all, which is the worst case for the loopback path.
 
 	payload := `{
+		"username": "admin",
 		"email": "admin@example.com",
 		"display_name": "Admin",
 		"password": "longenoughpassword"

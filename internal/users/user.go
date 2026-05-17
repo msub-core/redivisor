@@ -9,6 +9,7 @@ package users
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -56,6 +57,7 @@ func (r Role) Rank() int {
 // boundary in plaintext form.
 type User struct {
 	ID           string
+	Username     string
 	Email        string
 	DisplayName  string
 	PasswordHash string
@@ -72,6 +74,7 @@ type User struct {
 // stored type so callers can't accidentally set fields the repository
 // owns (id, timestamps, password hash).
 type NewUserInput struct {
+	Username    string
 	Email       string
 	DisplayName string
 	Password    string
@@ -84,7 +87,13 @@ type NewUserInput struct {
 // the minimum policy. The repository calls this before hashing so a
 // bad input doesn't burn a bcrypt round.
 func (i NewUserInput) Validate() error {
-	if !looksLikeEmail(i.Email) {
+	if err := ValidateUsername(i.Username); err != nil {
+		return err
+	}
+	// Email is optional; reject only when a value is supplied but
+	// clearly malformed. Empty email is allowed — the user can still
+	// log in by username.
+	if strings.TrimSpace(i.Email) != "" && !looksLikeEmail(i.Email) {
 		return errors.New("users: email is not a valid address")
 	}
 	if strings.TrimSpace(i.DisplayName) == "" {
@@ -97,6 +106,30 @@ func (i NewUserInput) Validate() error {
 		return err
 	}
 	return nil
+}
+
+// usernamePattern is the canonical character set / length for local
+// account names. Mirrors the frontend schema so the same string passes
+// both layers without translation.
+var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9._-]{3,32}$`)
+
+// ValidateUsername reports whether s matches the allowed pattern.
+func ValidateUsername(s string) error {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return errors.New("users: username is required")
+	}
+	if !usernamePattern.MatchString(s) {
+		return errors.New("users: username must be 3–32 chars of letters, digits, '.', '_' or '-'")
+	}
+	return nil
+}
+
+// NormalizeUsername returns the stored form of a username (lowercased,
+// trimmed). Lowercasing makes lookups case-insensitive so "Admin" and
+// "admin" resolve to the same row.
+func NormalizeUsername(s string) string {
+	return strings.ToLower(strings.TrimSpace(s))
 }
 
 // MinPasswordLength is the soft minimum. Stronger checks (common

@@ -15,7 +15,7 @@ import (
 // Sentinel errors. Callers should match with errors.Is.
 var (
 	ErrNotFound      = errors.New("users: user not found")
-	ErrAlreadyExists = errors.New("users: user with that email already exists")
+	ErrAlreadyExists = errors.New("users: user with that identifier already exists")
 )
 
 // Repository persists User records.
@@ -66,14 +66,17 @@ func (r *Repository) Create(ctx context.Context, in NewUserInput) (string, error
 
 	id := r.newID()
 	now := r.now().UTC().Format(time.RFC3339Nano)
+	username := NormalizeUsername(in.Username)
+	email := normalizeEmail(in.Email)
 
 	_, err = r.db.ExecContext(ctx,
 		`INSERT INTO users(
-		     id, email, display_name, password_hash, role, is_active,
+		     id, username, email, display_name, password_hash, role, is_active,
 		     locale, timezone, created_at, updated_at
-		 ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+		 ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
 		id,
-		normalizeEmail(in.Email),
+		username,
+		nullable(email),
 		strings.TrimSpace(in.DisplayName),
 		hash,
 		string(in.Role),
@@ -84,7 +87,7 @@ func (r *Repository) Create(ctx context.Context, in NewUserInput) (string, error
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
-			return "", fmt.Errorf("%w: %s", ErrAlreadyExists, in.Email)
+			return "", fmt.Errorf("%w: %s", ErrAlreadyExists, username)
 		}
 		return "", fmt.Errorf("users: insert: %w", err)
 	}
@@ -98,20 +101,52 @@ func (r *Repository) ByID(ctx context.Context, id string) (*User, error) {
 	return r.lookup(ctx, "id = ?", id)
 }
 
+// ByUsername looks up a user by their username (case-insensitive).
+func (r *Repository) ByUsername(ctx context.Context, username string) (*User, error) {
+	return r.lookup(ctx, "username = ?", NormalizeUsername(username))
+}
+
 // ByEmail looks up a user by their email address (case-insensitive).
+// Returns ErrNotFound when the supplied email is empty so callers can
+// fall through to a username lookup without an explicit empty-string
+// check.
 func (r *Repository) ByEmail(ctx context.Context, email string) (*User, error) {
-	return r.lookup(ctx, "email = ?", normalizeEmail(email))
+	normalized := normalizeEmail(email)
+	if normalized == "" {
+		return nil, ErrNotFound
+	}
+	return r.lookup(ctx, "email = ?", normalized)
+}
+
+// ByIdentifier resolves an identifier (username or email) to a user.
+// Tries username first — that's the primary login key — and falls back
+// to email so operators who registered with one can still sign in with
+// the other.
+func (r *Repository) ByIdentifier(ctx context.Context, identifier string) (*User, error) {
+	identifier = strings.TrimSpace(identifier)
+	if identifier == "" {
+		return nil, ErrNotFound
+	}
+	u, err := r.ByUsername(ctx, identifier)
+	if err == nil {
+		return u, nil
+	}
+	if !errors.Is(err, ErrNotFound) {
+		return nil, err
+	}
+	return r.ByEmail(ctx, identifier)
 }
 
 func (r *Repository) lookup(ctx context.Context, where string, arg any) (*User, error) {
 	row := r.db.QueryRowContext(ctx,
-		`SELECT id, email, display_name, password_hash, role, is_active,
+		`SELECT id, username, email, display_name, password_hash, role, is_active,
 		        locale, timezone, created_at, updated_at, last_login_at
 		   FROM users WHERE `+where,
 		arg)
 
 	var (
 		u           User
+		email       sql.NullString
 		role        string
 		isActive    int
 		locale      sql.NullString
@@ -121,7 +156,7 @@ func (r *Repository) lookup(ctx context.Context, where string, arg any) (*User, 
 		lastLoginAt sql.NullString
 	)
 	err := row.Scan(
-		&u.ID, &u.Email, &u.DisplayName, &u.PasswordHash, &role, &isActive,
+		&u.ID, &u.Username, &email, &u.DisplayName, &u.PasswordHash, &role, &isActive,
 		&locale, &timezone, &createdAt, &updatedAt, &lastLoginAt,
 	)
 	if err != nil {
@@ -131,6 +166,7 @@ func (r *Repository) lookup(ctx context.Context, where string, arg any) (*User, 
 		return nil, fmt.Errorf("users: scan: %w", err)
 	}
 
+	u.Email = email.String
 	u.Role = Role(role)
 	u.IsActive = isActive != 0
 	u.Locale = locale.String

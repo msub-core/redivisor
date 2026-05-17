@@ -44,6 +44,7 @@ type setupStatusDTO struct {
 
 type completeSetupRequest struct {
 	Token       string `json:"token"`
+	Username    string `json:"username"`
 	Email       string `json:"email"`
 	DisplayName string `json:"display_name"`
 	Password    string `json:"password"`
@@ -75,6 +76,7 @@ func (h *SetupHandler) complete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	in := users.NewUserInput{
+		Username:    req.Username,
 		Email:       req.Email,
 		DisplayName: req.DisplayName,
 		Password:    req.Password,

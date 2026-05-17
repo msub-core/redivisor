@@ -74,6 +74,7 @@ func TestCompleteHappyPath(t *testing.T) {
 	}
 
 	userID, err := svc.Complete(ctx, token, users.NewUserInput{
+		Username:    "admin",
 		Email:       "admin@example.com",
 		DisplayName: "Admin",
 		Password:    "longenoughpassword",
@@ -97,7 +98,7 @@ func TestCompleteHappyPath(t *testing.T) {
 
 	// Second Complete must be refused.
 	_, err = svc.Complete(ctx, token, users.NewUserInput{
-		Email: "x@example.com", DisplayName: "X",
+		Username: "x", Email: "x@example.com", DisplayName: "X",
 		Password: "longenoughpassword", Role: users.RoleAdmin,
 	})
 	if !errors.Is(err, ErrAlreadyCompleted) {
@@ -115,7 +116,7 @@ func TestCompleteRejectsWrongToken(t *testing.T) {
 	}
 
 	_, err := svc.Complete(ctx, "definitely-not-the-token", users.NewUserInput{
-		Email: "a@b.co", DisplayName: "A",
+		Username: "admin", Email: "a@b.co", DisplayName: "A",
 		Password: "longenoughpassword", Role: users.RoleAdmin,
 	})
 	if !errors.Is(err, ErrInvalidToken) {
@@ -134,7 +135,7 @@ func TestCompleteRejectsWhenNoTokenIssued(t *testing.T) {
 	svc := newTestService(t)
 
 	_, err := svc.Complete(ctx, "anything", users.NewUserInput{
-		Email: "a@b.co", DisplayName: "A",
+		Username: "admin", Email: "a@b.co", DisplayName: "A",
 		Password: "longenoughpassword", Role: users.RoleAdmin,
 	})
 	if !errors.Is(err, ErrInvalidToken) {
@@ -149,7 +150,7 @@ func TestCompleteValidatesUserInput(t *testing.T) {
 	token, _, _ := svc.EnsureToken(ctx, "")
 
 	_, err := svc.Complete(ctx, token, users.NewUserInput{
-		Email: "not-an-email", DisplayName: "X",
+		Username: "admin", Email: "not-an-email", DisplayName: "X",
 		Password: "longenoughpassword", Role: users.RoleAdmin,
 	})
 	if err == nil {
@@ -164,7 +165,7 @@ func TestCompleteForcesAdminRole(t *testing.T) {
 	token, _, _ := svc.EnsureToken(ctx, "")
 
 	id, err := svc.Complete(ctx, token, users.NewUserInput{
-		Email: "viewer@example.com", DisplayName: "Viewer",
+		Username: "viewer", Email: "viewer@example.com", DisplayName: "Viewer",
 		Password: "longenoughpassword",
 		Role:     users.RoleViewer, // caller claims viewer
 	})
@@ -187,7 +188,7 @@ func TestEnsureTokenAfterCompletionIsNoOp(t *testing.T) {
 	svc := newTestService(t)
 	token, _, _ := svc.EnsureToken(ctx, "")
 	if _, err := svc.Complete(ctx, token, users.NewUserInput{
-		Email: "admin@example.com", DisplayName: "A",
+		Username: "admin", Email: "admin@example.com", DisplayName: "A",
 		Password: "longenoughpassword", Role: users.RoleAdmin,
 	}); err != nil {
 		t.Fatalf("Complete: %v", err)
@@ -219,7 +220,7 @@ func TestEnsureTokenWithPresetSeedsHash(t *testing.T) {
 
 	// The preset is now the valid completion token.
 	if _, err := svc.Complete(ctx, preset, users.NewUserInput{
-		Email: "a@b.co", DisplayName: "A",
+		Username: "admin", Email: "a@b.co", DisplayName: "A",
 		Password: "longenoughpassword", Role: users.RoleAdmin,
 	}); err != nil {
 		t.Fatalf("Complete with preset: %v", err)
@@ -246,13 +247,13 @@ func TestEnsureTokenPresetOverridesPreviousMint(t *testing.T) {
 		t.Fatalf("EnsureToken (preset): %v", err)
 	}
 	if _, err := svc.Complete(ctx, random, users.NewUserInput{
-		Email: "a@b.co", DisplayName: "A",
+		Username: "admin", Email: "a@b.co", DisplayName: "A",
 		Password: "longenoughpassword", Role: users.RoleAdmin,
 	}); !errors.Is(err, ErrInvalidToken) {
 		t.Fatalf("old random token should now be rejected, got %v", err)
 	}
 	if _, err := svc.Complete(ctx, "envtoken", users.NewUserInput{
-		Email: "a@b.co", DisplayName: "A",
+		Username: "admin", Email: "a@b.co", DisplayName: "A",
 		Password: "longenoughpassword", Role: users.RoleAdmin,
 	}); err != nil {
 		t.Fatalf("Complete with env token: %v", err)
@@ -268,7 +269,7 @@ func TestCompleteWithoutToken(t *testing.T) {
 	// else (admin-role enforcement, validation, bootstrap-completed
 	// guard) must still apply.
 	id, err := svc.CompleteWithoutToken(ctx, users.NewUserInput{
-		Email: "admin@example.com", DisplayName: "Admin",
+		Username: "admin", Email: "admin@example.com", DisplayName: "Admin",
 		Password: "longenoughpassword",
 	})
 	if err != nil {
@@ -280,7 +281,7 @@ func TestCompleteWithoutToken(t *testing.T) {
 
 	// Second call should fail with ErrAlreadyCompleted.
 	if _, err := svc.CompleteWithoutToken(ctx, users.NewUserInput{
-		Email: "x@example.com", DisplayName: "X",
+		Username: "xyz", Email: "x@example.com", DisplayName: "X",
 		Password: "longenoughpassword",
 	}); !errors.Is(err, ErrAlreadyCompleted) {
 		t.Fatalf("expected ErrAlreadyCompleted, got %v", err)
@@ -308,7 +309,7 @@ func TestClockAndRandOverrides(t *testing.T) {
 	)
 	token, _, _ := svc.EnsureToken(ctx, "")
 	if _, err := svc.Complete(ctx, token, users.NewUserInput{
-		Email: "admin@example.com", DisplayName: "A",
+		Username: "admin", Email: "admin@example.com", DisplayName: "A",
 		Password: "longenoughpassword", Role: users.RoleAdmin,
 	}); err != nil {
 		t.Fatalf("Complete: %v", err)

@@ -27,7 +27,9 @@ export interface SetupStatus {
 export interface CompleteSetupRequest {
   /** Optional when `SetupStatus.token_required` is false. */
   token?: string;
-  email: string;
+  username: string;
+  /** Optional metadata — accounts log in by username, email is for contact. */
+  email?: string;
   display_name: string;
   password: string;
   locale?: string;
@@ -36,7 +38,8 @@ export interface CompleteSetupRequest {
 
 export interface CurrentUser {
   id: string;
-  email: string;
+  username: string;
+  email?: string;
   display_name: string;
   role: 'viewer' | 'operator' | 'admin';
   locale?: string;
@@ -46,7 +49,8 @@ export interface CurrentUser {
 }
 
 export interface LoginRequest {
-  email: string;
+  /** Username or email — the backend resolves either. */
+  identifier: string;
   password: string;
 }
 

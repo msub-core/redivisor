@@ -61,12 +61,13 @@
   "login": {
     "title": "로그인",
     "subtitle": "Redivisor 관리 콘솔에 로그인하세요.",
-    "email": "이메일",
+    "identifier": "아이디 또는 이메일",
+    "identifier_placeholder": "username 또는 you@example.com",
     "password": "비밀번호",
     "submit": "로그인",
     "submitting": "로그인 중...",
     "error": {
-      "bad_credentials": "이메일 또는 비밀번호가 올바르지 않습니다.",
+      "bad_credentials": "아이디/이메일 또는 비밀번호가 올바르지 않습니다.",
       "network": "서버에 연결할 수 없습니다.",
       "generic": "로그인에 실패했습니다."
     }
@@ -282,8 +283,13 @@
       "title": "관리자 계정 만들기",
       "body": "첫 사용자는 자동으로 관리자(admin) 권한을 받습니다.",
       "display_name": "표시 이름",
+      "username": "아이디",
+      "username_placeholder": "예: admin",
+      "username_hint": "3~32자, 영문/숫자/'.'/'_'/'-'만 사용 가능합니다. 대소문자 구분 안 함.",
       "email": "이메일",
+      "email_optional": "이메일 (선택)",
       "password": "비밀번호",
+      "password_confirm": "비밀번호 확인",
       "password_hint": "8자 이상으로 설정해주세요.",
       "submitting": "계정 생성 중..."
     },
@@ -300,7 +306,7 @@
     }
   },
   "errors": {
-    "bad_credentials": "이메일 또는 비밀번호가 올바르지 않습니다.",
+    "bad_credentials": "아이디/이메일 또는 비밀번호가 올바르지 않습니다.",
     "already_exists": "이미 사용 중인 이름입니다.",
     "validation_failed": "입력한 값이 올바르지 않습니다.",
     "invalid_token": "초기 설정 토큰이 올바르지 않거나 만료되었습니다.",
@@ -331,7 +337,9 @@
     "errors": {
       "required": "필수 입력 항목입니다.",
       "email": "올바른 이메일 주소를 입력하세요.",
+      "username": "3~32자의 영문/숫자/'.'/'_'/'-'만 사용할 수 있습니다.",
       "password_min": "비밀번호는 8자 이상이어야 합니다.",
+      "password_mismatch": "비밀번호가 일치하지 않습니다.",
       "integer_min_zero": "0 이상의 정수를 입력하세요.",
       "name_mismatch": "이름이 일치하지 않습니다."
     }

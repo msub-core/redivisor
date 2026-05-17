@@ -32,8 +32,12 @@ const STEP_FIELDS: Record<StepKey, (keyof SetupValues)[]> = {
   token: ['token'],
   preferences: ['locale', 'timezone'],
   master_key: ['masterKeyAck'],
-  account: ['displayName', 'email', 'password'],
+  account: ['displayName', 'username', 'email', 'password', 'passwordConfirm'],
 };
+
+// Mirror of the backend username pattern so the wizard's local
+// canAdvance check matches the schema's full validation.
+const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,32}$/;
 
 export function SetupWizard() {
   const { t, i18n } = useTranslation();
@@ -48,8 +52,10 @@ export function SetupWizard() {
       timezone: detectTimezone(),
       masterKeyAck: false,
       displayName: '',
+      username: '',
       email: '',
       password: '',
+      passwordConfirm: '',
     },
   });
 
@@ -92,12 +98,16 @@ export function SetupWizard() {
         return true; // both fields have sensible defaults
       case 'master_key':
         return values.masterKeyAck;
-      case 'account':
+      case 'account': {
+        const emailOk = !values.email?.trim() || /.+@.+\..+/.test(values.email.trim());
         return (
           values.displayName.trim().length > 0 &&
-          /.+@.+\..+/.test(values.email.trim()) &&
-          values.password.length >= 8
+          USERNAME_PATTERN.test(values.username.trim()) &&
+          emailOk &&
+          values.password.length >= 8 &&
+          values.password === values.passwordConfirm
         );
+      }
       default:
         return false;
     }
@@ -106,10 +116,12 @@ export function SetupWizard() {
   const mutation = useMutation({
     mutationFn: (v: SetupValues) => {
       const trimmedToken = v.token.trim();
+      const trimmedEmail = v.email?.trim() ?? '';
       return api.setup.complete({
-        email: v.email.trim(),
+        username: v.username.trim(),
         display_name: v.displayName.trim(),
         password: v.password,
+        ...(trimmedEmail ? { email: trimmedEmail } : {}),
         ...(trimmedToken ? { token: trimmedToken } : {}),
         locale: v.locale,
         ...(v.timezone.trim() ? { timezone: v.timezone.trim() } : {}),
@@ -320,7 +332,24 @@ function AccountStep() {
       >
         <Input autoFocus autoComplete="name" {...form.register('displayName')} />
       </Field>
-      <Field label={t('setup.account.email')} error={fieldError(form.formState.errors.email, t)}>
+      <Field
+        label={t('setup.account.username')}
+        error={fieldError(form.formState.errors.username, t)}
+      >
+        <Input
+          autoComplete="username"
+          spellCheck={false}
+          placeholder={t('setup.account.username_placeholder')}
+          {...form.register('username')}
+        />
+      </Field>
+      <p className="-mt-2 text-xs text-[var(--color-muted-fg)]">
+        {t('setup.account.username_hint')}
+      </p>
+      <Field
+        label={t('setup.account.email_optional')}
+        error={fieldError(form.formState.errors.email, t)}
+      >
         <Input type="email" autoComplete="email" {...form.register('email')} />
       </Field>
       <Field
@@ -334,7 +363,20 @@ function AccountStep() {
           {...form.register('password')}
         />
       </Field>
-      <p className="text-xs text-[var(--color-muted-fg)]">{t('setup.account.password_hint')}</p>
+      <p className="-mt-2 text-xs text-[var(--color-muted-fg)]">
+        {t('setup.account.password_hint')}
+      </p>
+      <Field
+        label={t('setup.account.password_confirm')}
+        error={fieldError(form.formState.errors.passwordConfirm, t)}
+      >
+        <Input
+          type="password"
+          autoComplete="new-password"
+          minLength={8}
+          {...form.register('passwordConfirm')}
+        />
+      </Field>
     </div>
   );
 }

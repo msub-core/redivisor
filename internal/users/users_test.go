@@ -35,6 +35,7 @@ func TestCreateAndLookup(t *testing.T) {
 	repo := NewRepository(s.DB())
 
 	id, err := repo.Create(ctx, NewUserInput{
+		Username:    "Admin",
 		Email:       "Admin@Example.COM",
 		DisplayName: "Alice",
 		Password:    "correct horse battery staple",
@@ -54,6 +55,9 @@ func TestCreateAndLookup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ByID: %v", err)
 	}
+	if byID.Username != "admin" {
+		t.Errorf("username not normalised: %q", byID.Username)
+	}
 	if byID.Email != "admin@example.com" {
 		t.Errorf("email not normalised: %q", byID.Email)
 	}
@@ -62,6 +66,15 @@ func TestCreateAndLookup(t *testing.T) {
 	}
 	if byID.Locale != "ko" || byID.Timezone != "Asia/Seoul" {
 		t.Errorf("locale/timezone mismatch: %+v", byID)
+	}
+
+	// Lookup by username (case-insensitive).
+	byUser, err := repo.ByUsername(ctx, "ADMIN")
+	if err != nil {
+		t.Fatalf("ByUsername: %v", err)
+	}
+	if byUser.ID != id {
+		t.Errorf("ByUsername id mismatch: %s vs %s", byUser.ID, id)
 	}
 
 	// Lookup by email (case-insensitive).
@@ -74,21 +87,45 @@ func TestCreateAndLookup(t *testing.T) {
 	}
 }
 
-func TestCreateDuplicateEmailIsRejected(t *testing.T) {
+func TestCreateDuplicateUsernameIsRejected(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	repo := NewRepository(newTestStore(t).DB())
 
 	input := NewUserInput{
-		Email: "dup@example.com", DisplayName: "x",
+		Username: "dup", Email: "dup@example.com", DisplayName: "x",
 		Password: "longenoughpassword", Role: RoleAdmin,
 	}
 	if _, err := repo.Create(ctx, input); err != nil {
 		t.Fatalf("first Create: %v", err)
 	}
-	_, err := repo.Create(ctx, input)
+	// Same username, different email — still a duplicate.
+	dup := input
+	dup.Email = "other@example.com"
+	_, err := repo.Create(ctx, dup)
 	if !errors.Is(err, ErrAlreadyExists) {
 		t.Fatalf("expected ErrAlreadyExists, got %v", err)
+	}
+}
+
+func TestCreateAllowsBlankEmail(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo := NewRepository(newTestStore(t).DB())
+
+	// Two users with no email must both be insertable — NULL is exempt
+	// from the UNIQUE(email) constraint in SQLite.
+	if _, err := repo.Create(ctx, NewUserInput{
+		Username: "noemail1", DisplayName: "x",
+		Password: "longenoughpassword", Role: RoleAdmin,
+	}); err != nil {
+		t.Fatalf("first Create: %v", err)
+	}
+	if _, err := repo.Create(ctx, NewUserInput{
+		Username: "noemail2", DisplayName: "y",
+		Password: "longenoughpassword", Role: RoleAdmin,
+	}); err != nil {
+		t.Fatalf("second Create: %v", err)
 	}
 }
 
@@ -111,7 +148,7 @@ func TestCountAndTouchLastLogin(t *testing.T) {
 	}
 
 	id, err := repo.Create(ctx, NewUserInput{
-		Email: "first@example.com", DisplayName: "First",
+		Username: "first", Email: "first@example.com", DisplayName: "First",
 		Password: "longenoughpassword!", Role: RoleAdmin,
 	})
 	if err != nil {
@@ -137,11 +174,15 @@ func TestNewUserInputValidate(t *testing.T) {
 		in   NewUserInput
 		ok   bool
 	}{
-		{"ok", NewUserInput{Email: "a@b.co", DisplayName: "n", Password: "longenoughpassword", Role: RoleAdmin}, true},
-		{"bad email", NewUserInput{Email: "noatsign", DisplayName: "n", Password: "longenoughpassword", Role: RoleAdmin}, false},
-		{"missing name", NewUserInput{Email: "a@b.co", DisplayName: " ", Password: "longenoughpassword", Role: RoleAdmin}, false},
-		{"short pw", NewUserInput{Email: "a@b.co", DisplayName: "n", Password: "short", Role: RoleAdmin}, false},
-		{"bad role", NewUserInput{Email: "a@b.co", DisplayName: "n", Password: "longenoughpassword", Role: "boss"}, false},
+		{"ok with email", NewUserInput{Username: "abc", Email: "a@b.co", DisplayName: "n", Password: "longenoughpassword", Role: RoleAdmin}, true},
+		{"ok no email", NewUserInput{Username: "abc", DisplayName: "n", Password: "longenoughpassword", Role: RoleAdmin}, true},
+		{"missing username", NewUserInput{Email: "a@b.co", DisplayName: "n", Password: "longenoughpassword", Role: RoleAdmin}, false},
+		{"short username", NewUserInput{Username: "ab", DisplayName: "n", Password: "longenoughpassword", Role: RoleAdmin}, false},
+		{"bad username chars", NewUserInput{Username: "a b", DisplayName: "n", Password: "longenoughpassword", Role: RoleAdmin}, false},
+		{"bad email", NewUserInput{Username: "abc", Email: "noatsign", DisplayName: "n", Password: "longenoughpassword", Role: RoleAdmin}, false},
+		{"missing name", NewUserInput{Username: "abc", Email: "a@b.co", DisplayName: " ", Password: "longenoughpassword", Role: RoleAdmin}, false},
+		{"short pw", NewUserInput{Username: "abc", Email: "a@b.co", DisplayName: "n", Password: "short", Role: RoleAdmin}, false},
+		{"bad role", NewUserInput{Username: "abc", Email: "a@b.co", DisplayName: "n", Password: "longenoughpassword", Role: "boss"}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -187,7 +228,7 @@ func TestIssueAndLookupSession(t *testing.T) {
 
 	users := NewRepository(s.DB())
 	uid, err := users.Create(ctx, NewUserInput{
-		Email: "session@example.com", DisplayName: "Session",
+		Username: "session", Email: "session@example.com", DisplayName: "Session",
 		Password: "longenoughpassword", Role: RoleAdmin,
 	})
 	if err != nil {
@@ -219,7 +260,7 @@ func TestLookupRejectsExpiredSession(t *testing.T) {
 
 	users := NewRepository(s.DB())
 	uid, _ := users.Create(ctx, NewUserInput{
-		Email: "exp@example.com", DisplayName: "Exp",
+		Username: "exp", Email: "exp@example.com", DisplayName: "Exp",
 		Password: "longenoughpassword", Role: RoleAdmin,
 	})
 
@@ -247,7 +288,7 @@ func TestRevokeSession(t *testing.T) {
 
 	users := NewRepository(s.DB())
 	uid, _ := users.Create(ctx, NewUserInput{
-		Email: "rev@example.com", DisplayName: "Rev",
+		Username: "rev", Email: "rev@example.com", DisplayName: "Rev",
 		Password: "longenoughpassword", Role: RoleAdmin,
 	})
 	sessions := NewSessionRepository(s.DB())
@@ -268,7 +309,7 @@ func TestDeleteExpiredSessions(t *testing.T) {
 
 	users := NewRepository(s.DB())
 	uid, _ := users.Create(ctx, NewUserInput{
-		Email: "gc@example.com", DisplayName: "GC",
+		Username: "gcuser", Email: "gc@example.com", DisplayName: "GC",
 		Password: "longenoughpassword", Role: RoleAdmin,
 	})
 	clock := time.Date(2026, 5, 15, 0, 0, 0, 0, time.UTC)
@@ -295,7 +336,7 @@ func TestSessionsCascadeWithUserDelete(t *testing.T) {
 
 	users := NewRepository(s.DB())
 	uid, _ := users.Create(ctx, NewUserInput{
-		Email: "cascade@example.com", DisplayName: "Cascade",
+		Username: "cascade", Email: "cascade@example.com", DisplayName: "Cascade",
 		Password: "longenoughpassword", Role: RoleAdmin,
 	})
 	sessions := NewSessionRepository(s.DB())
