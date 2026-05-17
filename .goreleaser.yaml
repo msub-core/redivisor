@@ -1,0 +1,144 @@
+version: 2
+
+project_name: redivisor
+
+# The Vite bundle has to land in internal/webui/dist before `go build`
+# runs — goreleaser otherwise produces a binary that serves a 503 from
+# the embedded fallback. We delegate to the Makefile so local and CI
+# release builds use the exact same recipe.
+before:
+  hooks:
+    - go mod tidy
+    - make web
+
+builds:
+  - id: redivisor
+    main: ./cmd/redivisor
+    binary: redivisor
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/lee101570/redivisor/internal/buildinfo.version={{ .Version }}
+      - -X github.com/lee101570/redivisor/internal/buildinfo.commit={{ .ShortCommit }}
+      - -X github.com/lee101570/redivisor/internal/buildinfo.date={{ .CommitDate }}
+
+archives:
+  - id: redivisor
+    formats: [tar.gz]
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    files:
+      - LICENSE
+      - README.md
+      - CONTRIBUTING.md
+      - SECURITY.md
+      - src: docs/api/openapi.yaml
+        dst: docs/openapi.yaml
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot+{{ .ShortCommit }}"
+
+changelog:
+  use: github
+  sort: asc
+  groups:
+    - title: Features
+      regexp: "^feat(\\(.*?\\))?:"
+      order: 0
+    - title: Bug fixes
+      regexp: "^fix(\\(.*?\\))?:"
+      order: 1
+    - title: Documentation
+      regexp: "^docs(\\(.*?\\))?:"
+      order: 2
+    - title: Other
+      order: 999
+  filters:
+    exclude:
+      - "^chore"
+      - "^test"
+      - "^ci"
+      - "^style"
+      - "^refactor"
+
+# Container images. goreleaser produces per-arch images and then a
+# manifest list that points at both — that's what `docker pull` ends
+# up resolving on multi-arch hosts.
+dockers:
+  - id: redivisor-amd64
+    goos: linux
+    goarch: amd64
+    image_templates:
+      - "ghcr.io/lee101570/redivisor:{{ .Version }}-amd64"
+      - "ghcr.io/lee101570/redivisor:latest-amd64"
+    dockerfile: Dockerfile
+    use: buildx
+    build_flag_templates:
+      - "--platform=linux/amd64"
+      - "--label=org.opencontainers.image.title=redivisor"
+      - "--label=org.opencontainers.image.version={{ .Version }}"
+      - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
+      - "--label=org.opencontainers.image.source=https://github.com/lee101570/redivisor"
+      - "--label=org.opencontainers.image.licenses=Apache-2.0"
+
+  - id: redivisor-arm64
+    goos: linux
+    goarch: arm64
+    image_templates:
+      - "ghcr.io/lee101570/redivisor:{{ .Version }}-arm64"
+      - "ghcr.io/lee101570/redivisor:latest-arm64"
+    dockerfile: Dockerfile
+    use: buildx
+    build_flag_templates:
+      - "--platform=linux/arm64"
+      - "--label=org.opencontainers.image.title=redivisor"
+      - "--label=org.opencontainers.image.version={{ .Version }}"
+      - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
+      - "--label=org.opencontainers.image.source=https://github.com/lee101570/redivisor"
+      - "--label=org.opencontainers.image.licenses=Apache-2.0"
+
+docker_manifests:
+  - name_template: "ghcr.io/lee101570/redivisor:{{ .Version }}"
+    image_templates:
+      - "ghcr.io/lee101570/redivisor:{{ .Version }}-amd64"
+      - "ghcr.io/lee101570/redivisor:{{ .Version }}-arm64"
+  - name_template: "ghcr.io/lee101570/redivisor:latest"
+    image_templates:
+      - "ghcr.io/lee101570/redivisor:latest-amd64"
+      - "ghcr.io/lee101570/redivisor:latest-arm64"
+
+release:
+  github:
+    owner: lee101570
+    name: redivisor
+  draft: false
+  prerelease: auto
+  header: |
+    See `docs/api/openapi.yaml` for the API contract this release ships.
+  footer: |
+    ## Container image
+
+    ```
+    docker pull ghcr.io/lee101570/redivisor:{{ .Tag }}
+    ```
+
+    ## Helm chart
+
+    ```
+    helm pull oci://ghcr.io/lee101570/charts/redivisor --version {{ .Version }}
+    ```
