@@ -1,0 +1,127 @@
+{{- if not .Values.redivisor.masterKeySecretRef.name -}}
+{{- fail "redivisor.masterKeySecretRef.name is required — see values.yaml for guidance" -}}
+{{- end -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "redivisor.fullname" . }}
+  labels:
+    {{- include "redivisor.labels" . | nindent 4 }}
+spec:
+  # SQLite mode is single-writer. Override only when metaStore.kind=postgres.
+  replicas: {{ .Values.replicaCount }}
+  {{- if and (eq .Values.metaStore.kind "sqlite") (gt (int .Values.replicaCount) 1) }}
+  # The chart does not fail here so operators can experiment, but
+  # SQLite + replicaCount > 1 will produce database-is-locked errors
+  # under any non-trivial write load.
+  {{- end }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "redivisor.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "redivisor.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "redivisor.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: redivisor
+          image: {{ include "redivisor.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          args:
+            - serve
+            - --addr=:{{ .Values.containerPort }}
+            - --data-dir={{ .Values.persistence.mountPath }}
+            - --backup-dir={{ .Values.persistence.mountPath }}/backups
+            - --master-key-env=REDIVISOR_MASTER_KEY
+            - --log-level={{ .Values.redivisor.logLevel }}
+            - --log-format={{ .Values.redivisor.logFormat }}
+            {{- if .Values.redivisor.apiTokenSecretRef.name }}
+            - --api-token-env=REDIVISOR_API_TOKEN
+            {{- end }}
+            {{- with .Values.redivisor.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.containerPort }}
+              protocol: TCP
+          env:
+            - name: REDIVISOR_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.redivisor.masterKeySecretRef.name | quote }}
+                  key: {{ .Values.redivisor.masterKeySecretRef.key | quote }}
+            {{- if .Values.redivisor.apiTokenSecretRef.name }}
+            - name: REDIVISOR_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.redivisor.apiTokenSecretRef.name | quote }}
+                  key: {{ .Values.redivisor.apiTokenSecretRef.key | quote }}
+            {{- end }}
+            {{- if .Values.redivisor.setupTokenSecretRef.name }}
+            - name: REDIVISOR_SETUP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.redivisor.setupTokenSecretRef.name | quote }}
+                  key: {{ .Values.redivisor.setupTokenSecretRef.key | quote }}
+            {{- end }}
+            {{- if eq .Values.metaStore.kind "postgres" }}
+            {{- if not .Values.metaStore.postgres.dsnSecretRef.name }}
+            {{- fail "metaStore.postgres.dsnSecretRef.name is required when metaStore.kind=postgres" }}
+            {{- end }}
+            - name: REDIVISOR_POSTGRES_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.metaStore.postgres.dsnSecretRef.name | quote }}
+                  key: {{ .Values.metaStore.postgres.dsnSecretRef.key | quote }}
+            {{- end }}
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            {{- if .Values.persistence.enabled }}
+            - name: data
+              mountPath: {{ .Values.persistence.mountPath }}
+            {{- end }}
+            # /tmp lives in an emptyDir because the root FS is
+            # read-only; redivisor uses it for the storage adapter's
+            # atomic-write temp files.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        {{- if .Values.persistence.enabled }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "redivisor.fullname" . }}-data
+        {{- else }}
+        - name: data
+          emptyDir: {}
+        {{- end }}
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

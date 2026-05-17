@@ -1,0 +1,150 @@
+# -- Number of redivisor pods. SQLite mode supports replicaCount=1
+# only; the Postgres meta-store option (M4) lifts this limit.
+replicaCount: 1
+
+image:
+  repository: ghcr.io/lee101570/redivisor
+  # -- Image tag. Defaults to .Chart.appVersion when empty.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# -- Override the chart name. Defaults to "redivisor".
+nameOverride: ""
+# -- Override the fully qualified app name (release-<name>).
+fullnameOverride: ""
+
+# Container port the binary listens on. Must match --addr in
+# redivisor.extraArgs if you override it.
+containerPort: 8080
+
+service:
+  type: ClusterIP
+  port: 80
+  # -- Annotations applied to the Service.
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: redivisor.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  # - secretName: redivisor-tls
+  #   hosts: [redivisor.example.com]
+
+# Redivisor application configuration.
+redivisor:
+  # -- Reference to a Secret carrying the base64-encoded 32-byte
+  # master key used for envelope encryption. The chart will not
+  # render unless this is set; loss of the master key makes any
+  # stored Redis credential unrecoverable, so it MUST be backed by
+  # the cluster's secret management (External Secrets, Vault, etc.).
+  masterKeySecretRef:
+    # -- Secret name.
+    name: ""
+    # -- Key inside the Secret holding the base64 master key.
+    key: master.key
+
+  # -- Optional bearer token Secret. When set the API enforces
+  # bearer auth (option B / "strict"); session cookies and loopback
+  # exemptions are ignored.
+  apiTokenSecretRef:
+    name: ""
+    key: token
+
+  # -- Optional first-run setup token Secret. When set, the
+  # operator can complete the wizard without scraping the token
+  # out of the pod logs.
+  setupTokenSecretRef:
+    name: ""
+    key: token
+
+  logLevel: info
+  logFormat: json
+
+  # -- Extra args appended to the `redivisor serve` invocation.
+  # Useful for --shutdown-timeout, --backup-dir overrides, etc.
+  extraArgs: []
+
+# Metadata store selection.
+metaStore:
+  # -- One of "sqlite" (default, single replica) or "postgres" (M4+).
+  kind: sqlite
+  postgres:
+    # -- External Secret reference for the Postgres DSN. Required
+    # when kind=postgres.
+    dsnSecretRef:
+      name: ""
+      key: dsn
+
+# PVC for the SQLite database and the local backup directory.
+# Ignored when metaStore.kind=postgres AND storage is remote-only.
+persistence:
+  enabled: true
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  size: 10Gi
+  # -- Where the PVC is mounted. The default --data-dir is
+  # /var/lib/redivisor and --backup-dir is /var/lib/redivisor/backups,
+  # both of which live under this mount.
+  mountPath: /var/lib/redivisor
+
+# Resource requests/limits. Defaults match the small-scale single
+# instance the chart is calibrated for; bump generously before
+# pointing redivisor at a multi-GB dataset.
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+# -- Pod-level securityContext. Defaults run non-root with a
+# read-only root FS; the writable mount is the persistence PVC.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+# -- Container-level securityContext.
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Liveness / readiness probes — the binary exposes /healthz and
+# /readyz; readiness gates the metadata store AND the backup dir.
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: http
+  initialDelaySeconds: 2
+  periodSeconds: 5
+  failureThreshold: 6
+
+# -- Service account configuration.
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}

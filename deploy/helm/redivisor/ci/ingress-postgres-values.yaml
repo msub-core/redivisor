@@ -1,0 +1,30 @@
+# Exercises the optional code paths: ingress on, Postgres meta-store,
+# bearer-token mode. Used by CI to keep those branches green.
+replicaCount: 2
+
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: redivisor.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: redivisor-tls
+      hosts: [redivisor.example.com]
+
+metaStore:
+  kind: postgres
+  postgres:
+    dsnSecretRef:
+      name: redivisor-postgres
+      key: dsn
+
+redivisor:
+  masterKeySecretRef:
+    name: redivisor-master-key
+    key: master.key
+  apiTokenSecretRef:
+    name: redivisor-api-token
+    key: token

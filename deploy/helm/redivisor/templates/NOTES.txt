@@ -1,0 +1,30 @@
+Redivisor {{ .Chart.AppVersion }} is installed as release {{ .Release.Name }}.
+
+1. Confirm the pod reached Ready:
+     kubectl --namespace {{ .Release.Namespace }} get pods -l app.kubernetes.io/name={{ include "redivisor.name" . }} --watch
+
+2. Reach the dashboard:
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+     https://{{ .host }}
+{{- end }}
+{{- else if eq .Values.service.type "LoadBalancer" }}
+     kubectl --namespace {{ .Release.Namespace }} get svc {{ include "redivisor.fullname" . }} -w
+     # then open the assigned EXTERNAL-IP.
+{{- else }}
+     kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "redivisor.fullname" . }} 8080:{{ .Values.service.port }}
+     open http://127.0.0.1:8080
+{{- end }}
+
+3. First-run setup:
+{{- if .Values.redivisor.setupTokenSecretRef.name }}
+   The setup token comes from Secret {{ .Values.redivisor.setupTokenSecretRef.name | quote }} (key {{ .Values.redivisor.setupTokenSecretRef.key | quote }}).
+{{- else }}
+   Find the auto-generated setup token in the pod logs:
+     kubectl --namespace {{ .Release.Namespace }} logs deploy/{{ include "redivisor.fullname" . }} | grep "setup token"
+{{- end }}
+
+WARNING: Losing the master key in Secret {{ .Values.redivisor.masterKeySecretRef.name | quote }}
+makes every stored Redis credential unrecoverable. Back it up
+through the same secret-management workflow you use for other
+encryption keys.

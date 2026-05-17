@@ -1,0 +1,23 @@
+apiVersion: v2
+name: redivisor
+description: |
+  Redivisor — open-source Redis management and backup dashboard.
+  A single-binary Go server with an embedded React UI, packaged for
+  Kubernetes via this chart.
+type: application
+# Chart version is independent of the app; bump on chart shape
+# changes (templates, values shape, defaults).
+version: 0.1.0
+# appVersion tracks the redivisor binary version it ships with.
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+home: https://github.com/lee101570/redivisor
+sources:
+  - https://github.com/lee101570/redivisor
+maintainers:
+  - name: Redivisor maintainers
+    url: https://github.com/lee101570/redivisor
+icon: https://raw.githubusercontent.com/lee101570/redivisor/main/web/public/favicon.svg
+annotations:
+  artifacthub.io/license: Apache-2.0
+  artifacthub.io/category: storage

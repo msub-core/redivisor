@@ -1,0 +1,9 @@
+# Minimal overrides used by `helm lint` / `helm template` in CI.
+# The chart fails-closed when masterKeySecretRef.name is empty, so
+# CI needs to supply a placeholder. This file is NOT a recommended
+# starting point for real deployments — see values.yaml comments
+# for the full guidance.
+redivisor:
+  masterKeySecretRef:
+    name: redivisor-master-key
+    key: master.key
