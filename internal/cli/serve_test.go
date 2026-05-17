@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -170,6 +171,65 @@ func TestServeHealthVersionAndShutdown(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Execute did not return after cancel")
+	}
+}
+
+func TestEnsureWritableDirCreatesAndProbes(t *testing.T) {
+	t.Parallel()
+
+	// Happy path: missing directory gets created and survives the probe.
+	dir := filepath.Join(t.TempDir(), "nested", "fresh")
+	if err := ensureWritableDir("--data-dir", dir); err != nil {
+		t.Fatalf("expected creation to succeed: %v", err)
+	}
+	info, err := os.Stat(dir)
+	if err != nil || !info.IsDir() {
+		t.Fatalf("expected directory to exist, got info=%v err=%v", info, err)
+	}
+
+	// Sad path: a regular file at the target should yield a clear
+	// "not writable / not a directory" style error, with the offending
+	// flag name in the message.
+	filePath := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(filePath, []byte("x"), 0o600); err != nil {
+		t.Fatalf("seed file: %v", err)
+	}
+	err = ensureWritableDir("--backup-dir", filePath)
+	if err == nil {
+		t.Fatal("expected error for file-instead-of-dir")
+	}
+	if !strings.Contains(err.Error(), "--backup-dir") {
+		t.Errorf("error %q should mention the flag name", err)
+	}
+}
+
+func TestEnsureWritableDirRejectsEmpty(t *testing.T) {
+	t.Parallel()
+	if err := ensureWritableDir("--data-dir", ""); err == nil {
+		t.Error("expected error for empty path")
+	}
+}
+
+func TestPathPingerReportsState(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	dir := t.TempDir()
+	if err := (pathPinger(dir)).Ping(ctx); err != nil {
+		t.Errorf("expected ok for existing dir, got %v", err)
+	}
+
+	missing := filepath.Join(dir, "gone")
+	if err := (pathPinger(missing)).Ping(ctx); err == nil {
+		t.Error("expected error for missing dir")
+	}
+
+	notDir := filepath.Join(dir, "file")
+	if err := os.WriteFile(notDir, []byte{}, 0o600); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if err := (pathPinger(notDir)).Ping(ctx); err == nil {
+		t.Error("expected error for non-directory path")
 	}
 }
 

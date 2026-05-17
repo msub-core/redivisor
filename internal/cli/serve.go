@@ -2,9 +2,11 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -95,6 +97,20 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 		Out:    cmd.ErrOrStderr(),
 	})
 
+	// Surface unwritable data/backup dirs as a friendly startup error
+	// rather than waiting for SQLite or the storage adapter to produce
+	// a cryptic open-file message — the most common deployment trip-up
+	// is /var/lib/redivisor being owned by root while redivisor runs
+	// as a less-privileged user.
+	if o.dsn == "" {
+		if err := ensureWritableDir("--data-dir", o.dataDir); err != nil {
+			return err
+		}
+	}
+	if err := ensureWritableDir("--backup-dir", o.backupDir); err != nil {
+		return err
+	}
+
 	// Bring the metadata DB up. The cipher is loaded too, but kept
 	// for later wiring — once the REST API for inventory lands it
 	// will travel through the request scope.
@@ -113,14 +129,26 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 
 	// Resolve the API token. An empty value puts the API into
 	// loopback-only mode; we log which mode is active so operators are
-	// never surprised by a 403.
+	// never surprised by a 403. The warning escalates to "this is
+	// almost certainly a mistake" when the operator explicitly pointed
+	// --api-token-env at a non-default variable but that variable is
+	// blank — i.e. they intended bearer mode and silently lost it.
 	apiToken := os.Getenv(o.apiTokenEnv)
-	if apiToken == "" {
+	switch {
+	case apiToken != "":
+		logger.Info().Msg("API token configured — bearer auth enforced")
+	case o.apiTokenEnv != defaultAPITokenEnv:
 		logger.Warn().
 			Str("env", o.apiTokenEnv).
-			Msg("API token not set — API is restricted to loopback clients")
-	} else {
-		logger.Info().Msg("API token configured — bearer auth enforced")
+			Msgf("API token env %q is empty — bearer mode NOT enabled. "+
+				"Either export %s=<token> or omit --api-token-env to fall back to loopback-only.",
+				o.apiTokenEnv, o.apiTokenEnv)
+	default:
+		logger.Warn().
+			Str("env", o.apiTokenEnv).
+			Msgf("API token not set (%s is empty) — API is restricted to loopback clients. "+
+				"Set %s=<random-token> to enable remote bearer auth.",
+				o.apiTokenEnv, o.apiTokenEnv)
 	}
 
 	// Backup wiring: local storage adapter + run repository + engine.
@@ -176,6 +204,10 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 	// Build the HTTP layer.
 	health := api.NewHealthHandler()
 	health.AddChecker("metadata", store)
+	// Also gate readiness on the backup directory being reachable —
+	// a NAS that's been unmounted under us is a common failure that
+	// would otherwise only surface on the next backup attempt.
+	health.AddChecker("backup_storage", pathPinger(o.backupDir))
 	if !webui.HasBundle() {
 		logger.Warn().Msg(
 			"dashboard bundle is missing; rebuild after `pnpm --dir web build`. " +
@@ -223,4 +255,53 @@ func dsnSummary(o *serveOptions) string {
 		return o.dsn
 	}
 	return o.dataDir + "/metadata.db"
+}
+
+// ensureWritableDir creates dir if it doesn't exist and probes it with
+// a tiny file. The flagName is part of the error string so the
+// operator sees which CLI flag to adjust rather than just a path.
+//
+// Probing is necessary because MkdirAll succeeds for any path the
+// process can already see — the surprise comes later, when SQLite or
+// the storage adapter cannot create files inside it.
+func ensureWritableDir(flagName, dir string) error {
+	if dir == "" {
+		return fmt.Errorf("serve: %s is required", flagName)
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return fmt.Errorf("serve: resolve %s %q: %w", flagName, dir, err)
+	}
+	if err := os.MkdirAll(abs, 0o750); err != nil {
+		return fmt.Errorf("serve: cannot create %s %q: %w "+
+			"(typical cause: directory exists but is owned by another user, "+
+			"or its parent is read-only)", flagName, abs, err)
+	}
+	probe, err := os.CreateTemp(abs, ".redivisor-writable-")
+	if err != nil {
+		return fmt.Errorf("serve: %s %q is not writable: %w "+
+			"(check filesystem permissions or pick a different path)",
+			flagName, abs, err)
+	}
+	probeName := probe.Name()
+	_ = probe.Close()
+	_ = os.Remove(probeName)
+	return nil
+}
+
+// pathPinger turns a directory path into something the readiness
+// handler can probe. Each call stats the directory; if it disappeared
+// (unmounted, deleted, perms changed) /readyz starts failing within
+// the next probe interval.
+type pathPinger string
+
+func (p pathPinger) Ping(_ context.Context) error {
+	info, err := os.Stat(string(p))
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return errors.New("not a directory")
+	}
+	return nil
 }
