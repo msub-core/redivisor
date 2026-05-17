@@ -61,6 +61,15 @@ func (f *fakeClient) DumpRDB(_ context.Context) (redisx.RDBStream, error) {
 	}, nil
 }
 
+func (f *fakeClient) Scan(_ context.Context, _ uint64, _ string, _ int64) (redisx.ScanPage, error) {
+	return redisx.ScanPage{}, nil
+}
+func (f *fakeClient) KeyType(_ context.Context, _ string) (string, error)       { return "none", nil }
+func (f *fakeClient) KeyTTL(_ context.Context, _ string) (time.Duration, error) { return 0, nil }
+func (f *fakeClient) PreviewKey(_ context.Context, _ string, _ string, _ int) (redisx.KeyPreview, error) {
+	return redisx.KeyPreview{}, nil
+}
+
 func (f *fakeClient) Close() error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

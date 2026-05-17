@@ -44,6 +44,15 @@ func (f *backupFakeRedis) DumpRDB(context.Context) (redisx.RDBStream, error) {
 	return &backupFakeStream{body: io.NopCloser(bytes.NewReader(f.body)), size: int64(len(f.body))}, nil
 }
 
+func (f *backupFakeRedis) Scan(context.Context, uint64, string, int64) (redisx.ScanPage, error) {
+	return redisx.ScanPage{}, nil
+}
+func (f *backupFakeRedis) KeyType(context.Context, string) (string, error)       { return "none", nil }
+func (f *backupFakeRedis) KeyTTL(context.Context, string) (time.Duration, error) { return 0, nil }
+func (f *backupFakeRedis) PreviewKey(context.Context, string, string, int) (redisx.KeyPreview, error) {
+	return redisx.KeyPreview{}, nil
+}
+
 type backupFakeStream struct {
 	body io.ReadCloser
 	size int64

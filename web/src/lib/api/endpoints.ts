@@ -6,6 +6,8 @@ import type {
   CreateInstanceRequest,
   CurrentUser,
   Instance,
+  KeyDetail,
+  KeyList,
   LoginRequest,
   PingResult,
   SetupStatus,
@@ -39,6 +41,28 @@ export const api = {
       apiFetch<PingResult>(`/api/v1/instances/${encodeURIComponent(id)}/ping`, {
         method: 'POST',
       }),
+  },
+
+  keys: {
+    list: (
+      instanceID: string,
+      params?: { cursor?: number; match?: string; count?: number },
+    ) => {
+      const qs = new URLSearchParams();
+      if (params?.cursor !== undefined) qs.set('cursor', String(params.cursor));
+      if (params?.match) qs.set('match', params.match);
+      if (params?.count !== undefined) qs.set('count', String(params.count));
+      const suffix = qs.toString() ? `?${qs.toString()}` : '';
+      return apiFetch<KeyList>(
+        `/api/v1/instances/${encodeURIComponent(instanceID)}/keys${suffix}`,
+      );
+    },
+    lookup: (instanceID: string, key: string) => {
+      const qs = new URLSearchParams({ key });
+      return apiFetch<KeyDetail>(
+        `/api/v1/instances/${encodeURIComponent(instanceID)}/keys/lookup?${qs.toString()}`,
+      );
+    },
   },
 
   backups: {

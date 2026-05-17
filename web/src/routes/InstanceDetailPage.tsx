@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 
 import { DeleteInstanceDialog } from '@/components/features/DeleteInstanceDialog';
+import { KeyBrowser } from '@/components/features/KeyBrowser';
 import { api, ApiError, type BackupRunResult, type Instance, type PingResult, qk } from '@/lib/api';
 import { formatBytes } from '@/lib/format';
 
@@ -180,6 +181,8 @@ export function InstanceDetailPage() {
 
         <BackupRunResultBlock state={backup} />
       </section>
+
+      <KeyBrowser instanceID={inst.id} />
 
       <DeleteInstanceDialog
         open={showDelete}

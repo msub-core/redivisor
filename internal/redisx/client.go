@@ -63,8 +63,61 @@ type Client interface {
 	// connection and discards any commands the master may have started
 	// streaming after the RDB body.
 	DumpRDB(ctx context.Context) (RDBStream, error)
+
+	// Scan walks the keyspace cooperatively (SCAN). Returns the page of
+	// keys, the cursor to pass next (0 = end), and any error. match and
+	// count map directly to SCAN's MATCH / COUNT options; pass "" / 0 to
+	// rely on Redis defaults.
+	Scan(ctx context.Context, cursor uint64, match string, count int64) (ScanPage, error)
+	// KeyType returns the Redis type ("string","list","hash","set",
+	// "zset","stream","none").
+	KeyType(ctx context.Context, key string) (string, error)
+	// KeyTTL returns the remaining TTL. A value <0 means "no expiry"
+	// (Redis returns -1 for keys with no TTL, -2 for keys that don't
+	// exist) — the wrapper preserves that semantics by returning -1
+	// / -2 as a time.Duration of -time.Second / -2*time.Second so
+	// callers can distinguish without an extra round trip.
+	KeyTTL(ctx context.Context, key string) (time.Duration, error)
+	// PreviewKey returns a small, human-readable summary of a key's
+	// value plus its length. The kind argument is the value returned by
+	// KeyType; PreviewKey trusts it (no extra TYPE round trip).
+	// elementLimit bounds how many sub-elements / bytes are returned —
+	// pass 0 for the implementation's default (~50 elements / 1 KB).
+	PreviewKey(ctx context.Context, key, kind string, elementLimit int) (KeyPreview, error)
+
 	// Close releases the underlying connections.
 	Close() error
+}
+
+// ScanPage is one cursor-paged window of a SCAN walk.
+type ScanPage struct {
+	Keys       []string
+	NextCursor uint64
+}
+
+// KeyPreview is a one-shot snapshot suitable for showing in the
+// dashboard. Length reports the underlying collection's size (or the
+// string's byte length); Elements holds at most elementLimit items
+// rendered as strings.
+type KeyPreview struct {
+	// Kind echoes the key type ("string","list",...). Lets the UI
+	// pick a renderer without keeping a separate state field.
+	Kind     string
+	Length   int64
+	Elements []KeyPreviewElement
+	// Truncated reports whether Length > len(Elements) — i.e. the
+	// preview omits some content.
+	Truncated bool
+}
+
+// KeyPreviewElement is one rendered sub-element. Field is meaningful
+// only for hash entries (the field name) and stream entries (the
+// entry id); Score is meaningful only for sorted-set members. For
+// plain list/set/string values both are empty.
+type KeyPreviewElement struct {
+	Field string  `json:"field,omitempty"`
+	Value string  `json:"value"`
+	Score float64 `json:"score,omitempty"`
 }
 
 // RDBStream is the body of an RDB snapshot delivered over the
@@ -191,6 +244,197 @@ func (c *standaloneClient) LastSave(ctx context.Context) (time.Time, error) {
 
 func (c *standaloneClient) DumpRDB(ctx context.Context) (RDBStream, error) {
 	return openReplStream(ctx, c.addr, c.username, c.password, c.dialOpts)
+}
+
+func (c *standaloneClient) Scan(ctx context.Context, cursor uint64, match string, count int64) (ScanPage, error) {
+	keys, next, err := c.rdb.Scan(ctx, cursor, match, count).Result()
+	if err != nil {
+		return ScanPage{}, err
+	}
+	return ScanPage{Keys: keys, NextCursor: next}, nil
+}
+
+func (c *standaloneClient) KeyType(ctx context.Context, key string) (string, error) {
+	return c.rdb.Type(ctx, key).Result()
+}
+
+func (c *standaloneClient) KeyTTL(ctx context.Context, key string) (time.Duration, error) {
+	d, err := c.rdb.TTL(ctx, key).Result()
+	if err != nil {
+		return 0, err
+	}
+	return d, nil
+}
+
+// defaultPreviewLimit caps how many sub-elements PreviewKey returns
+// when the caller passes 0. Picked so a JSON page render stays small
+// (~few KB) for the worst case (hashes with long string values).
+const defaultPreviewLimit = 50
+
+// previewStringMaxBytes caps the byte length of a single rendered
+// element. Anything longer is truncated with an ellipsis so a single
+// 10 MB value can't drag a page render down.
+const previewStringMaxBytes = 1024
+
+func (c *standaloneClient) PreviewKey(ctx context.Context, key, kind string, elementLimit int) (KeyPreview, error) {
+	if elementLimit <= 0 {
+		elementLimit = defaultPreviewLimit
+	}
+	switch kind {
+	case "string":
+		val, err := c.rdb.Get(ctx, key).Result()
+		if err != nil {
+			return KeyPreview{}, err
+		}
+		return KeyPreview{
+			Kind:      "string",
+			Length:    int64(len(val)),
+			Elements:  []KeyPreviewElement{{Value: clipString(val, previewStringMaxBytes)}},
+			Truncated: int64(len(val)) > int64(previewStringMaxBytes),
+		}, nil
+
+	case "list":
+		length, err := c.rdb.LLen(ctx, key).Result()
+		if err != nil {
+			return KeyPreview{}, err
+		}
+		stop := int64(elementLimit) - 1
+		if stop >= length {
+			stop = length - 1
+		}
+		var items []string
+		if length > 0 {
+			items, err = c.rdb.LRange(ctx, key, 0, stop).Result()
+			if err != nil {
+				return KeyPreview{}, err
+			}
+		}
+		els := make([]KeyPreviewElement, 0, len(items))
+		for _, v := range items {
+			els = append(els, KeyPreviewElement{Value: clipString(v, previewStringMaxBytes)})
+		}
+		return KeyPreview{Kind: "list", Length: length, Elements: els, Truncated: length > int64(len(els))}, nil
+
+	case "hash":
+		length, err := c.rdb.HLen(ctx, key).Result()
+		if err != nil {
+			return KeyPreview{}, err
+		}
+		// HSCAN one shot with COUNT=elementLimit. Redis may return more
+		// or fewer than COUNT — we clamp afterwards.
+		fieldsAndValues, _, err := c.rdb.HScan(ctx, key, 0, "", int64(elementLimit)).Result()
+		if err != nil {
+			return KeyPreview{}, err
+		}
+		els := make([]KeyPreviewElement, 0, len(fieldsAndValues)/2)
+		for i := 0; i+1 < len(fieldsAndValues) && len(els) < elementLimit; i += 2 {
+			els = append(els, KeyPreviewElement{
+				Field: clipString(fieldsAndValues[i], previewStringMaxBytes),
+				Value: clipString(fieldsAndValues[i+1], previewStringMaxBytes),
+			})
+		}
+		return KeyPreview{Kind: "hash", Length: length, Elements: els, Truncated: length > int64(len(els))}, nil
+
+	case "set":
+		length, err := c.rdb.SCard(ctx, key).Result()
+		if err != nil {
+			return KeyPreview{}, err
+		}
+		members, _, err := c.rdb.SScan(ctx, key, 0, "", int64(elementLimit)).Result()
+		if err != nil {
+			return KeyPreview{}, err
+		}
+		if len(members) > elementLimit {
+			members = members[:elementLimit]
+		}
+		els := make([]KeyPreviewElement, 0, len(members))
+		for _, v := range members {
+			els = append(els, KeyPreviewElement{Value: clipString(v, previewStringMaxBytes)})
+		}
+		return KeyPreview{Kind: "set", Length: length, Elements: els, Truncated: length > int64(len(els))}, nil
+
+	case "zset":
+		length, err := c.rdb.ZCard(ctx, key).Result()
+		if err != nil {
+			return KeyPreview{}, err
+		}
+		stop := int64(elementLimit) - 1
+		if stop >= length {
+			stop = length - 1
+		}
+		var members []goredis.Z
+		if length > 0 {
+			members, err = c.rdb.ZRangeWithScores(ctx, key, 0, stop).Result()
+			if err != nil {
+				return KeyPreview{}, err
+			}
+		}
+		els := make([]KeyPreviewElement, 0, len(members))
+		for _, m := range members {
+			els = append(els, KeyPreviewElement{
+				Value: clipString(fmt.Sprintf("%v", m.Member), previewStringMaxBytes),
+				Score: m.Score,
+			})
+		}
+		return KeyPreview{Kind: "zset", Length: length, Elements: els, Truncated: length > int64(len(els))}, nil
+
+	case "stream":
+		length, err := c.rdb.XLen(ctx, key).Result()
+		if err != nil {
+			return KeyPreview{}, err
+		}
+		entries, err := c.rdb.XRangeN(ctx, key, "-", "+", int64(elementLimit)).Result()
+		if err != nil {
+			return KeyPreview{}, err
+		}
+		els := make([]KeyPreviewElement, 0, len(entries))
+		for _, e := range entries {
+			// Render the field/value map compactly so the dashboard
+			// renderer doesn't need stream-specific support yet.
+			var sb strings.Builder
+			first := true
+			for k, v := range e.Values {
+				if !first {
+					sb.WriteString(", ")
+				}
+				first = false
+				sb.WriteString(k)
+				sb.WriteString("=")
+				sb.WriteString(fmt.Sprintf("%v", v))
+			}
+			els = append(els, KeyPreviewElement{
+				Field: e.ID,
+				Value: clipString(sb.String(), previewStringMaxBytes),
+			})
+		}
+		return KeyPreview{Kind: "stream", Length: length, Elements: els, Truncated: length > int64(len(els))}, nil
+
+	case "none", "":
+		// Key vanished between TYPE and PreviewKey — surface it as a
+		// caller-visible state rather than an opaque error.
+		return KeyPreview{Kind: "none"}, nil
+
+	default:
+		return KeyPreview{}, fmt.Errorf("redisx: unsupported key type %q", kind)
+	}
+}
+
+// clipString truncates s at maxBytes and appends an ellipsis marker
+// when truncation happened. We measure in bytes, not runes, so the
+// cap matches the wire-level cost of including the value in a JSON
+// response — UTF-8 boundaries are honoured by truncating to the
+// nearest valid prefix.
+func clipString(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	// Walk back to the start of the previous rune so we don't emit
+	// half a code point.
+	cut := maxBytes
+	for cut > 0 && (s[cut]&0xC0) == 0x80 {
+		cut--
+	}
+	return s[:cut] + "…"
 }
 
 func (c *standaloneClient) Close() error { return c.rdb.Close() }

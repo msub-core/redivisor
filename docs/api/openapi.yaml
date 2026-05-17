@@ -392,6 +392,107 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
 
+  /api/v1/instances/{id}/keys:
+    get:
+      tags: [Instances]
+      summary: List a page of keys via SCAN.
+      description: |
+        Cursor-paged SCAN walk over the instance's keyspace, with per-
+        key TYPE and TTL fanned out so the dashboard can render the
+        table in one round trip. Pass the returned `cursor` back as
+        the next request's `cursor`; when `cursor == 0` the walk is
+        complete.
+
+        Read-only — DEL / EXPIRE arrive in a follow-up that also adds
+        the operator-role gate.
+      operationId: listKeys
+      parameters:
+        - $ref: "#/components/parameters/InstanceID"
+        - in: query
+          name: cursor
+          description: SCAN cursor. Omit or pass `0` to start a walk.
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+            default: 0
+        - in: query
+          name: match
+          description: SCAN MATCH pattern (e.g. `users:*`).
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: count
+          description: |
+            SCAN COUNT hint. Clamped to a sane maximum server-side
+            (currently 500).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 50
+      responses:
+        "200":
+          description: One page of keys + cursor for the next page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeyListEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          description: The Redis instance refused the SCAN/TYPE/TTL fan-out.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /api/v1/instances/{id}/keys/lookup:
+    get:
+      tags: [Instances]
+      summary: Fetch a single key's type, TTL, and a small preview.
+      description: |
+        The key is passed as a query parameter so binary-safe key
+        names survive HTTP routing.
+      operationId: lookupKey
+      parameters:
+        - $ref: "#/components/parameters/InstanceID"
+        - in: query
+          name: key
+          description: Key name (URL-encoded).
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Key detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeyDetailEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Either the instance OR the key was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "502":
+          description: The Redis instance refused the TYPE/TTL/preview call.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
   /api/v1/instances/{id}/backups:
     post:
       tags: [Backups]
@@ -894,6 +995,102 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/PingResult"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    KeyListEntry:
+      type: object
+      required: [key, type, ttl_seconds]
+      properties:
+        key:
+          type: string
+        type:
+          type: string
+          enum: [string, list, hash, set, zset, stream, none]
+        ttl_seconds:
+          type: integer
+          format: int64
+          description: |
+            `-1` when the key has no expiry, `-2` when the key
+            vanished between SCAN and the per-key TTL lookup (a rare
+            but real race on busy databases), otherwise integer
+            seconds until expiry.
+
+    KeyList:
+      type: object
+      required: [cursor, keys]
+      properties:
+        cursor:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            Next SCAN cursor; pass it back to continue the walk. `0`
+            means the walk is complete.
+        keys:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeyListEntry"
+
+    KeyListEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/KeyList"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    KeyPreviewElement:
+      type: object
+      required: [value]
+      properties:
+        field:
+          type: string
+          description: |
+            Only set for hash entries (the field name) and stream
+            entries (the entry id).
+        value:
+          type: string
+        score:
+          type: number
+          format: double
+          description: Only set for sorted-set members.
+
+    KeyDetail:
+      type: object
+      required: [key, type, ttl_seconds, length, elements, truncated]
+      properties:
+        key:
+          type: string
+        type:
+          type: string
+          enum: [string, list, hash, set, zset, stream]
+        ttl_seconds:
+          type: integer
+          format: int64
+        length:
+          type: integer
+          format: int64
+          description: |
+            Total size of the value (bytes for strings, element
+            count for collections).
+        elements:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeyPreviewElement"
+        truncated:
+          type: boolean
+          description: |
+            `true` when `length > len(elements)` — the preview
+            omits some content for size reasons.
+
+    KeyDetailEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/KeyDetail"
         meta:
           $ref: "#/components/schemas/EnvelopeMeta"
 

@@ -18,6 +18,7 @@ type RouterConfig struct {
 	Setup     *SetupHandler
 	Instances *InstancesHandler
 	Backups   *BackupsHandler
+	Keys      *KeysHandler
 	// WebUI, if set, serves the embedded dashboard for every path not
 	// claimed by the API. Leave nil in API-only deployments.
 	WebUI http.Handler
@@ -73,6 +74,11 @@ func NewRouter(cfg RouterConfig) *chi.Mux {
 				r.Post("/instances/{id}/backups", cfg.Backups.CreateForInstance)
 				// ...while listing and lookup live at the top level.
 				r.Mount("/backups", cfg.Backups.Routes())
+			}
+			if cfg.Keys != nil {
+				// Key browser is a sub-resource of an instance — both
+				// list and lookup get mounted under /instances/{id}.
+				cfg.Keys.Mount(r)
 			}
 		})
 

@@ -173,6 +173,52 @@
       }
     }
   },
+  "keys": {
+    "title": "Keys",
+    "subtitle": "Browse keys via SCAN. Read-only — delete and TTL changes arrive with the operator-role gate.",
+    "empty": "No keys match this page.",
+    "filters": {
+      "match": {
+        "label": "Pattern",
+        "placeholder": "users:*"
+      },
+      "count": {
+        "label": "Page size"
+      },
+      "apply": "Apply"
+    },
+    "table": {
+      "key": "Key",
+      "type": "Type",
+      "ttl": "TTL"
+    },
+    "ttl": {
+      "none": "no expiry",
+      "gone": "expired"
+    },
+    "pagination": {
+      "cursor": "Cursor {{cursor}}",
+      "end": "end of walk",
+      "next": "Next",
+      "back": "Back"
+    },
+    "actions": {
+      "inspect": "Inspect key"
+    },
+    "detail": {
+      "title": "{{key}}",
+      "length": "Length",
+      "truncated": "preview truncated",
+      "errors": {
+        "not_found": "This key no longer exists."
+      }
+    },
+    "errors": {
+      "connect_failed": "Could not connect to the Redis instance.",
+      "scan_failed": "The SCAN walk failed.",
+      "generic": "The request failed."
+    }
+  },
   "backups": {
     "title": "Backups",
     "subtitle": "Recent backup runs across every registered instance.",

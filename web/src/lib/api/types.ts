@@ -120,3 +120,36 @@ export interface BackupRunResult {
   size_bytes: number;
   checksum: string;
 }
+
+// --- Key browser -----------------------------------------------------
+
+export type RedisKeyType = 'string' | 'list' | 'hash' | 'set' | 'zset' | 'stream' | 'none';
+
+export interface KeyListEntry {
+  key: string;
+  type: RedisKeyType;
+  /** -1: no expiry, -2: vanished mid-scan, otherwise seconds. */
+  ttl_seconds: number;
+}
+
+export interface KeyList {
+  /** Next SCAN cursor; 0 means the walk is complete. */
+  cursor: number;
+  keys: KeyListEntry[];
+}
+
+export interface KeyPreviewElement {
+  field?: string;
+  value: string;
+  score?: number;
+}
+
+export interface KeyDetail {
+  key: string;
+  type: Exclude<RedisKeyType, 'none'>;
+  ttl_seconds: number;
+  /** Byte length for strings, element count for collections. */
+  length: number;
+  elements: KeyPreviewElement[];
+  truncated: boolean;
+}

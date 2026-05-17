@@ -32,4 +32,14 @@ export const qk = {
     list: (params?: { instance?: string }) => ['backups', 'list', params ?? {}] as const,
     detail: (id: string) => ['backups', 'detail', id] as const,
   },
+
+  keys: {
+    all: (instanceID: string) => ['keys', instanceID] as const,
+    // Each cursor+match+count combo gets its own cache entry so
+    // re-visiting a page is instant.
+    list: (instanceID: string, params: { cursor: number; match: string; count: number }) =>
+      ['keys', instanceID, 'list', params] as const,
+    detail: (instanceID: string, key: string) =>
+      ['keys', instanceID, 'detail', key] as const,
+  },
 } as const;

@@ -43,6 +43,18 @@ func (f *fakeRedis) LastSave(context.Context) (time.Time, error) {
 func (f *fakeRedis) DumpRDB(context.Context) (redisx.RDBStream, error) {
 	return nil, errors.New("DumpRDB not used by these tests")
 }
+func (f *fakeRedis) Scan(context.Context, uint64, string, int64) (redisx.ScanPage, error) {
+	return redisx.ScanPage{}, errors.New("Scan not used by these tests")
+}
+func (f *fakeRedis) KeyType(context.Context, string) (string, error) {
+	return "", errors.New("KeyType not used by these tests")
+}
+func (f *fakeRedis) KeyTTL(context.Context, string) (time.Duration, error) {
+	return 0, errors.New("KeyTTL not used by these tests")
+}
+func (f *fakeRedis) PreviewKey(context.Context, string, string, int) (redisx.KeyPreview, error) {
+	return redisx.KeyPreview{}, errors.New("PreviewKey not used by these tests")
+}
 func (f *fakeRedis) Close() error { return nil }
 
 // Compile-time assertion that the fake satisfies the interface.

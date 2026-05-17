@@ -173,6 +173,52 @@
       }
     }
   },
+  "keys": {
+    "title": "키",
+    "subtitle": "SCAN 으로 키를 탐색합니다. 읽기 전용 — 삭제와 TTL 변경은 운영자 권한 게이트와 함께 추후 도입됩니다.",
+    "empty": "이 페이지에 표시할 키가 없습니다.",
+    "filters": {
+      "match": {
+        "label": "패턴",
+        "placeholder": "users:*"
+      },
+      "count": {
+        "label": "페이지 크기"
+      },
+      "apply": "적용"
+    },
+    "table": {
+      "key": "키",
+      "type": "타입",
+      "ttl": "TTL"
+    },
+    "ttl": {
+      "none": "만료 없음",
+      "gone": "만료됨"
+    },
+    "pagination": {
+      "cursor": "커서 {{cursor}}",
+      "end": "탐색 종료",
+      "next": "다음",
+      "back": "이전"
+    },
+    "actions": {
+      "inspect": "키 보기"
+    },
+    "detail": {
+      "title": "{{key}}",
+      "length": "길이",
+      "truncated": "미리보기 일부 생략",
+      "errors": {
+        "not_found": "해당 키가 더 이상 존재하지 않습니다."
+      }
+    },
+    "errors": {
+      "connect_failed": "Redis 인스턴스에 연결할 수 없습니다.",
+      "scan_failed": "SCAN 진행 중 오류가 발생했습니다.",
+      "generic": "요청이 실패했습니다."
+    }
+  },
   "backups": {
     "title": "백업",
     "subtitle": "최근 실행된 백업 작업 목록입니다.",

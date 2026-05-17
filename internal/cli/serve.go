@@ -229,6 +229,7 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 		Setup:     api.NewSetupHandler(setupSvc),
 		Instances: api.NewInstancesHandler(repo, nil),
 		Backups:   api.NewBackupsHandler(backupRuns, backupEngine),
+		Keys:      api.NewKeysHandler(repo, nil),
 		WebUI:     webui.Handler(),
 	})
 
