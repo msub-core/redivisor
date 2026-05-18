@@ -1,8 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import { ChevronUp, LogOut } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet } from 'react-router-dom';
 
+import { api, type ApiError, type BackupRun, type Instance, qk } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth';
 
@@ -28,6 +30,18 @@ export function AppShell() {
 
 function Sidebar() {
   const { t } = useTranslation();
+  // Counts power the small badge next to each nav item. We share the
+  // same query keys as the routes that own these reads, so navigating
+  // away and back never refetches just to redraw the sidebar.
+  const instancesQ = useQuery<Instance[], ApiError>({
+    queryKey: qk.instances.list(),
+    queryFn: api.instances.list,
+  });
+  const backupsQ = useQuery<BackupRun[], ApiError>({
+    queryKey: qk.backups.list(),
+    queryFn: () => api.backups.list({ limit: 100 }),
+  });
+
   return (
     <aside className="flex flex-col gap-6 border-r border-[var(--color-border)] bg-[var(--color-app)] p-3">
       <SidebarBrand />
@@ -35,8 +49,8 @@ function Sidebar() {
       <nav className="flex flex-col gap-1">
         <SidebarGroupLabel>{t('nav.section.workspace')}</SidebarGroupLabel>
         <SidebarItem to="/" label={t('nav.dashboard')} end />
-        <SidebarItem to="/instances" label={t('nav.instances')} />
-        <SidebarItem to="/backups" label={t('nav.backups')} />
+        <SidebarItem to="/instances" label={t('nav.instances')} count={instancesQ.data?.length} />
+        <SidebarItem to="/backups" label={t('nav.backups')} count={backupsQ.data?.length} />
       </nav>
 
       <div className="mt-auto">
@@ -67,7 +81,17 @@ function SidebarGroupLabel({ children }: { children: ReactNode }) {
   );
 }
 
-function SidebarItem({ to, label, end }: { to: string; label: string; end?: boolean }) {
+function SidebarItem({
+  to,
+  label,
+  end,
+  count,
+}: {
+  to: string;
+  label: string;
+  end?: boolean;
+  count?: number;
+}) {
   return (
     <NavLink
       to={to}
@@ -90,7 +114,12 @@ function SidebarItem({ to, label, end }: { to: string; label: string; end?: bool
               isActive ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-fg-faint)]',
             )}
           />
-          <span className="truncate">{label}</span>
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          {typeof count === 'number' ? (
+            <span className="font-mono text-[11px] text-[var(--color-fg-faint)] tabular-nums">
+              {count}
+            </span>
+          ) : null}
         </>
       )}
     </NavLink>

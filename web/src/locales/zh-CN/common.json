@@ -139,7 +139,8 @@
       "topology": "拓扑",
       "address": "地址",
       "tags": "标签",
-      "created_at": "注册时间"
+      "created_at": "注册时间",
+      "updated_at": "最近更新"
     },
     "errors": {
       "load": "无法加载实例列表。",
@@ -235,6 +236,15 @@
         "update_failed": "无法更新实例。",
         "generic": "请求失败。"
       }
+    },
+    "toast": {
+      "created": "已注册实例 \"{{name}}\"。"
+    },
+    "kpi": {
+      "total": "实例",
+      "standalone": "单机",
+      "sentinel": "哨兵",
+      "cluster": "集群"
     }
   },
   "retention": {

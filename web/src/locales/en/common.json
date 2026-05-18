@@ -139,7 +139,8 @@
       "topology": "Topology",
       "address": "Address",
       "tags": "Tags",
-      "created_at": "Registered"
+      "created_at": "Registered",
+      "updated_at": "Last updated"
     },
     "errors": {
       "load": "Could not load instances.",
@@ -235,6 +236,15 @@
         "update_failed": "Could not update the instance.",
         "generic": "The request failed."
       }
+    },
+    "toast": {
+      "created": "Instance \"{{name}}\" added."
+    },
+    "kpi": {
+      "total": "Instances",
+      "standalone": "Standalone",
+      "sentinel": "Sentinel",
+      "cluster": "Cluster"
     }
   },
   "retention": {

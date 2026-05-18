@@ -1,13 +1,27 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { ChevronRight, Database, Plus, RefreshCw } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 import { CreateInstanceDialog } from '@/components/features/CreateInstanceDialog';
-import { api, type ApiError, type Instance, qk } from '@/lib/api';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Chip } from '@/components/ui/Chip';
+import { DataTable } from '@/components/ui/DataTable';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { IconButton } from '@/components/ui/IconButton';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Spinner } from '@/components/ui/Spinner';
+import { StatGrid } from '@/components/ui/StatGrid';
+import { Tag } from '@/components/ui/Tag';
+import { api, type ApiError, type Instance, qk, type Topology } from '@/lib/api';
+import { toast } from '@/lib/toast';
 
 export function InstancesPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const [showCreate, setShowCreate] = useState(false);
 
   const { data, error, isPending, refetch, isFetching } = useQuery<Instance[], ApiError>({
@@ -15,73 +29,7 @@ export function InstancesPage() {
     queryFn: api.instances.list,
   });
 
-  return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{t('instances.title')}</h1>
-          <p className="mt-1 text-sm text-[var(--color-muted-fg)]">{t('instances.subtitle')}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="rounded-md border border-[var(--color-border)] bg-transparent px-3 py-1.5 text-sm text-[var(--color-app-fg)] enabled:hover:bg-[var(--color-muted)] disabled:opacity-50"
-          >
-            {t('instances.actions.refresh')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowCreate(true)}
-            className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-[var(--color-accent-fg)] hover:opacity-90"
-          >
-            {t('instances.actions.new')}
-          </button>
-        </div>
-      </header>
-
-      {isPending && <p className="text-sm text-[var(--color-muted-fg)]">{t('common.loading')}</p>}
-
-      {error && (
-        <p className="text-sm text-[var(--color-danger)]" role="alert">
-          {t('instances.errors.load')} <span className="font-mono text-xs">[{error.code}]</span>
-        </p>
-      )}
-
-      {data && data.length === 0 && <EmptyState onAdd={() => setShowCreate(true)} />}
-
-      {data && data.length > 0 && <InstancesTable items={data} />}
-
-      <CreateInstanceDialog
-        open={showCreate}
-        onClose={() => setShowCreate(false)}
-        onCreated={() => setShowCreate(false)}
-      />
-    </div>
-  );
-}
-
-function EmptyState({ onAdd }: { onAdd: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <div className="rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center">
-      <h2 className="text-base font-semibold">{t('instances.empty.title')}</h2>
-      <p className="mt-1 text-sm text-[var(--color-muted-fg)]">{t('instances.empty.body')}</p>
-      <button
-        type="button"
-        onClick={onAdd}
-        className="mt-4 rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)] hover:opacity-90"
-      >
-        {t('instances.empty.cta')}
-      </button>
-    </div>
-  );
-}
-
-function InstancesTable({ items }: { items: Instance[] }) {
-  const { t, i18n } = useTranslation();
-  const formatter = new Intl.DateTimeFormat(i18n.language, {
+  const dateFmt = new Intl.DateTimeFormat(i18n.language, {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -89,71 +37,173 @@ function InstancesTable({ items }: { items: Instance[] }) {
     minute: '2-digit',
   });
 
+  const counts = useMemo(() => {
+    const out: Record<Topology, number> = { standalone: 0, sentinel: 0, cluster: 0 };
+    for (const inst of data ?? []) out[inst.topology]++;
+    return out;
+  }, [data]);
+
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
-      <table className="w-full text-sm">
-        <thead className="bg-[var(--color-app)] text-xs tracking-wider text-[var(--color-muted-fg)] uppercase">
-          <tr>
-            <Th>{t('instances.columns.name')}</Th>
-            <Th>{t('instances.columns.topology')}</Th>
-            <Th>{t('instances.columns.address')}</Th>
-            <Th>{t('instances.columns.tags')}</Th>
-            <Th>{t('instances.columns.created_at')}</Th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-[var(--color-border)]">
-          {items.map((inst) => (
-            <tr key={inst.id} className="transition-colors hover:bg-[var(--color-muted)]/40">
-              <Td>
-                <Link
-                  to={`/instances/${inst.id}`}
-                  className="font-medium text-[var(--color-app-fg)] hover:underline"
-                >
-                  {inst.name}
-                </Link>
-                <div className="font-mono text-[10px] text-[var(--color-muted-fg)]">{inst.id}</div>
-              </Td>
-              <Td>
-                <span className="rounded-full bg-[var(--color-muted)] px-2 py-0.5 text-[10px] tracking-wider uppercase">
-                  {inst.topology}
-                </span>
-              </Td>
-              <Td>
-                <span className="font-mono text-xs">{inst.address}</span>
-              </Td>
-              <Td>
-                {inst.tags.length === 0 ? (
-                  <span className="text-[var(--color-muted-fg)]">—</span>
-                ) : (
-                  <div className="flex flex-wrap gap-1">
-                    {inst.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-full border border-[var(--color-border)] px-2 py-0.5 text-[10px]"
-                      >
-                        {tag}
-                      </span>
-                    ))}
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+      <PageHeader
+        title={t('instances.title')}
+        description={t('instances.subtitle')}
+        actions={
+          <>
+            <IconButton
+              aria-label={t('instances.actions.refresh')}
+              onClick={() => refetch()}
+              disabled={isFetching}
+            >
+              <RefreshCw
+                size={14}
+                aria-hidden
+                className={isFetching ? 'animate-spin' : undefined}
+              />
+            </IconButton>
+            <Button onClick={() => setShowCreate(true)}>
+              <Plus size={14} aria-hidden />
+              {t('instances.actions.new')}
+            </Button>
+          </>
+        }
+      />
+
+      <Card>
+        <StatGrid
+          items={[
+            {
+              label: t('instances.kpi.total'),
+              value: isPending ? '—' : (data?.length ?? 0).toString(),
+            },
+            { label: t('instances.kpi.standalone'), value: counts.standalone.toString() },
+            { label: t('instances.kpi.sentinel'), value: counts.sentinel.toString() },
+            { label: t('instances.kpi.cluster'), value: counts.cluster.toString() },
+          ]}
+        />
+      </Card>
+
+      {isPending ? (
+        <Card>
+          <div className="flex items-center justify-center px-6 py-16 text-[var(--color-muted-fg)]">
+            <Spinner size="md" />
+          </div>
+        </Card>
+      ) : error ? (
+        <Card>
+          <ErrorState
+            title={t('instances.errors.load')}
+            code={error.code}
+            action={
+              <Button size="sm" variant="secondary" onClick={() => refetch()}>
+                {t('instances.actions.refresh')}
+              </Button>
+            }
+          />
+        </Card>
+      ) : data.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={Database}
+            title={t('instances.empty.title')}
+            description={t('instances.empty.body')}
+          />
+        </Card>
+      ) : (
+        <Card>
+          <DataTable<Instance>
+            rowKey={(i) => i.id}
+            rows={data}
+            onRowClick={(i) => navigate(`/instances/${i.id}`)}
+            columns={[
+              {
+                key: 'name',
+                header: t('instances.columns.name'),
+                cell: (i) => (
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm font-medium text-[var(--color-app-fg)]">
+                      {i.name}
+                    </span>
+                    <span className="truncate font-mono text-[11px] text-[var(--color-fg-faint)]">
+                      {i.id}
+                    </span>
                   </div>
-                )}
-              </Td>
-              <Td>
-                <span className="text-xs text-[var(--color-muted-fg)]">
-                  {formatter.format(new Date(inst.created_at))}
-                </span>
-              </Td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                ),
+              },
+              {
+                key: 'topology',
+                header: t('instances.columns.topology'),
+                width: 'w-28',
+                cell: (i) => <Chip>{i.topology}</Chip>,
+              },
+              {
+                key: 'address',
+                header: t('instances.columns.address'),
+                width: 'max-w-[18ch]',
+                cell: (i) => (
+                  <span
+                    title={i.address}
+                    className="block max-w-[18ch] truncate font-mono text-xs text-[var(--color-app-fg)]"
+                  >
+                    {i.address}
+                  </span>
+                ),
+              },
+              {
+                key: 'tags',
+                header: t('instances.columns.tags'),
+                cell: (i) =>
+                  i.tags.length === 0 ? (
+                    <span className="text-[var(--color-fg-faint)]">—</span>
+                  ) : (
+                    <div className="flex max-w-[24ch] flex-wrap gap-1 overflow-hidden">
+                      {i.tags.slice(0, 3).map((tag) => (
+                        <Tag key={tag}>{tag}</Tag>
+                      ))}
+                      {i.tags.length > 3 ? (
+                        <span className="text-[11px] text-[var(--color-fg-faint)]">
+                          +{i.tags.length - 3}
+                        </span>
+                      ) : null}
+                    </div>
+                  ),
+              },
+              {
+                key: 'updated_at',
+                header: t('instances.columns.updated_at'),
+                width: 'w-36',
+                cell: (i) => (
+                  <span className="font-mono text-xs text-[var(--color-muted-fg)]">
+                    {dateFmt.format(new Date(i.updated_at))}
+                  </span>
+                ),
+              },
+              {
+                key: 'chevron',
+                header: '',
+                width: 'w-8',
+                align: 'right',
+                cell: () => (
+                  <ChevronRight
+                    size={14}
+                    aria-hidden
+                    className="text-[var(--color-fg-faint)]"
+                  />
+                ),
+              },
+            ]}
+          />
+        </Card>
+      )}
+
+      <CreateInstanceDialog
+        open={showCreate}
+        onClose={() => setShowCreate(false)}
+        onCreated={(inst) => {
+          setShowCreate(false);
+          toast.success('instances.toast.created', { name: inst.name });
+        }}
+      />
     </div>
   );
-}
-
-function Th({ children }: { children: React.ReactNode }) {
-  return <th className="px-4 py-2 text-left font-medium">{children}</th>;
-}
-
-function Td({ children }: { children: React.ReactNode }) {
-  return <td className="px-4 py-3 align-top">{children}</td>;
 }
