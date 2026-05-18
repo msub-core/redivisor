@@ -2,8 +2,8 @@ import { type ButtonHTMLAttributes, forwardRef } from 'react';
 
 import { cn } from '@/lib/cn';
 
-type Variant = 'ghost' | 'subtle';
-type Size = 'sm' | 'md';
+type Variant = 'ghost' | 'subtle' | 'outline';
+type Size = 'sm' | 'md' | 'lg';
 
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   'aria-label': string;
@@ -12,20 +12,27 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const base =
-  'inline-flex items-center justify-center rounded-md text-[var(--color-muted-fg)] ' +
-  'transition-colors focus-visible:outline-none focus-visible:ring-2 ' +
+  'inline-flex shrink-0 cursor-pointer items-center justify-center ' +
+  'rounded-md text-[var(--color-muted-fg)] transition-colors ' +
+  'focus-visible:outline-none focus-visible:ring-2 ' +
   'focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2 ' +
-  'focus-visible:ring-offset-[var(--color-app)] disabled:opacity-50';
+  'focus-visible:ring-offset-[var(--color-app)] ' +
+  'disabled:cursor-not-allowed disabled:opacity-50';
 
 const variants: Record<Variant, string> = {
-  ghost: 'enabled:hover:bg-[var(--color-muted)]',
+  ghost: 'enabled:hover:bg-[var(--color-muted)] enabled:hover:text-[var(--color-app-fg)]',
   subtle:
-    'border border-[var(--color-border)] bg-transparent enabled:hover:bg-[var(--color-muted)]',
+    'bg-[var(--color-muted)] enabled:hover:bg-[var(--color-surface-2)] ' +
+    'enabled:hover:text-[var(--color-app-fg)]',
+  outline:
+    'border border-[var(--color-border-strong)] bg-transparent ' +
+    'enabled:hover:bg-[var(--color-muted)] enabled:hover:text-[var(--color-app-fg)]',
 };
 
 const sizes: Record<Size, string> = {
   sm: 'h-7 w-7 p-1',
-  md: 'h-9 w-9 p-2',
+  md: 'h-8 w-8 p-1.5',
+  lg: 'h-9 w-9 p-2',
 };
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(

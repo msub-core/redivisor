@@ -50,18 +50,18 @@ export function Modal({
           onClose();
         }
       }}
-      className="m-auto bg-transparent p-0 backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      className="m-auto bg-transparent p-0 text-[var(--color-app-fg)] backdrop:bg-black/50 backdrop:backdrop-blur-sm"
     >
-      <div className="w-[min(36rem,calc(100vw-2rem))] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-xl">
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 className="text-lg font-semibold tracking-tight text-[var(--color-app-fg)]">
+      <div className="w-[min(36rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-surface)] shadow-2xl">
+        <div className="flex items-start justify-between gap-4 border-b border-[var(--color-border)] px-5 py-3.5">
+          <h2 className="text-sm font-semibold tracking-tight text-[var(--color-app-fg)]">
             {title}
           </h2>
           <IconButton onClick={onClose} aria-label="Close" size="sm">
-            <X size={16} aria-hidden="true" />
+            <X size={14} aria-hidden="true" />
           </IconButton>
         </div>
-        {children}
+        <div className="px-5 py-4 text-sm">{children}</div>
       </div>
     </dialog>,
     document.body,
