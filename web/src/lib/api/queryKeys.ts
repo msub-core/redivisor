@@ -42,4 +42,10 @@ export const qk = {
     detail: (instanceID: string, key: string) =>
       ['keys', instanceID, 'detail', key] as const,
   },
+
+  stats: {
+    commandStats: (instanceID: string) => ['stats', instanceID, 'commandstats'] as const,
+    slowLog: (instanceID: string, count: number) =>
+      ['stats', instanceID, 'slowlog', count] as const,
+  },
 } as const;

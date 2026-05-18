@@ -46,7 +46,8 @@
     "submit": "완료",
     "save": "저장",
     "cancel": "취소",
-    "error": "오류"
+    "error": "오류",
+    "refresh": "새로고침"
   },
   "timezone_picker": {
     "title": "타임존 선택",
@@ -171,6 +172,42 @@
         "create_failed": "인스턴스를 등록할 수 없습니다.",
         "generic": "요청을 처리할 수 없습니다."
       }
+    }
+  },
+  "stats": {
+    "commandstats": {
+      "title": "명령어 통계",
+      "subtitle": "INFO commandstats 의 명령어별 합계입니다 (상위 20개). 열 머리글을 눌러 정렬을 바꿀 수 있습니다.",
+      "empty": "아직 실행된 명령어가 없거나, 이 Redis 빌드가 commandstats 를 노출하지 않습니다.",
+      "columns": {
+        "command": "명령어",
+        "calls": "호출",
+        "total": "총 시간",
+        "per_call": "평균",
+        "failed": "실패"
+      },
+      "errors": {
+        "unavailable": "이 서버에서는 INFO commandstats 가 지원되지 않습니다."
+      }
+    },
+    "slowlog": {
+      "title": "슬로우 로그",
+      "subtitle": "최근 슬로우 로그 항목입니다 (SLOWLOG GET). 보관 길이는 서버의 slowlog-max-len 에 의해 제한됩니다.",
+      "empty": "슬로우 로그가 비어 있습니다.",
+      "count": "표시",
+      "columns": {
+        "when": "시각",
+        "duration": "시간",
+        "command": "명령",
+        "client": "클라이언트"
+      },
+      "errors": {
+        "unavailable": "이 서버에서는 SLOWLOG GET 이 지원되지 않습니다."
+      }
+    },
+    "errors": {
+      "connect_failed": "Redis 인스턴스에 연결할 수 없습니다.",
+      "generic": "요청이 실패했습니다."
     }
   },
   "keys": {

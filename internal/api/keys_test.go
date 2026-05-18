@@ -98,6 +98,13 @@ func (f *keysFakeRedis) PreviewKey(_ context.Context, key, kind string, _ int) (
 	return redisx.KeyPreview{Kind: kind}, nil
 }
 
+func (f *keysFakeRedis) CommandStats(context.Context) ([]redisx.CommandStat, error) {
+	return nil, nil
+}
+func (f *keysFakeRedis) SlowLog(context.Context, int64) ([]redisx.SlowLogEntry, error) {
+	return nil, nil
+}
+
 var _ redisx.Client = (*keysFakeRedis)(nil)
 
 func keysRouter(t *testing.T, repo *inventory.Repository, client *keysFakeRedis) http.Handler {

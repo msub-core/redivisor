@@ -52,6 +52,12 @@ func (f *backupFakeRedis) KeyTTL(context.Context, string) (time.Duration, error)
 func (f *backupFakeRedis) PreviewKey(context.Context, string, string, int) (redisx.KeyPreview, error) {
 	return redisx.KeyPreview{}, nil
 }
+func (f *backupFakeRedis) CommandStats(context.Context) ([]redisx.CommandStat, error) {
+	return nil, nil
+}
+func (f *backupFakeRedis) SlowLog(context.Context, int64) ([]redisx.SlowLogEntry, error) {
+	return nil, nil
+}
 
 type backupFakeStream struct {
 	body io.ReadCloser

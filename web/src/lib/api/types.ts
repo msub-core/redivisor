@@ -77,6 +77,21 @@ export interface CreateInstanceRequest {
   tags?: string[];
 }
 
+// UpdateInstanceRequest carries only the fields the user actually
+// changed — every omitted key tells the backend to leave that field
+// alone. The `credentials` envelope is similarly optional: omit it to
+// keep the stored secret, or include it to replace username+password.
+export interface UpdateInstanceRequest {
+  name?: string;
+  addr?: string;
+  db?: number;
+  tags?: string[];
+  credentials?: {
+    username: string;
+    password: string;
+  };
+}
+
 export interface PingResult {
   ping: string;
   info: Record<string, string>;
@@ -152,4 +167,25 @@ export interface KeyDetail {
   length: number;
   elements: KeyPreviewElement[];
   truncated: boolean;
+}
+
+// --- Stats (INFO commandstats + SLOWLOG) -----------------------------
+
+export interface CommandStat {
+  command: string;
+  calls: number;
+  usec_total: number;
+  usec_per_call: number;
+  rejected_calls: number;
+  failed_calls: number;
+}
+
+export interface SlowLogEntry {
+  id: number;
+  at_unix_millis: number;
+  duration_micros: number;
+  command: string;
+  args: string[];
+  client_addr?: string;
+  client_name?: string;
 }

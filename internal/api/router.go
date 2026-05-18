@@ -19,6 +19,7 @@ type RouterConfig struct {
 	Instances *InstancesHandler
 	Backups   *BackupsHandler
 	Keys      *KeysHandler
+	Stats     *StatsHandler
 	// WebUI, if set, serves the embedded dashboard for every path not
 	// claimed by the API. Leave nil in API-only deployments.
 	WebUI http.Handler
@@ -79,6 +80,12 @@ func NewRouter(cfg RouterConfig) *chi.Mux {
 				// Key browser is a sub-resource of an instance — both
 				// list and lookup get mounted under /instances/{id}.
 				cfg.Keys.Mount(r)
+			}
+			if cfg.Stats != nil {
+				// commandstats + slowlog also mount under the parent
+				// instance — they are observability reads, not their
+				// own resource.
+				cfg.Stats.Mount(r)
 			}
 		})
 

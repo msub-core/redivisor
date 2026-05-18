@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 
@@ -85,8 +86,42 @@ type Client interface {
 	// pass 0 for the implementation's default (~50 elements / 1 KB).
 	PreviewKey(ctx context.Context, key, kind string, elementLimit int) (KeyPreview, error)
 
+	// CommandStats fetches the parsed `INFO commandstats` section, one
+	// CommandStat per non-zero command. Implementations skip the
+	// `cmdstat_` prefix when populating Command, so callers can render
+	// it verbatim.
+	CommandStats(ctx context.Context) ([]CommandStat, error)
+	// SlowLog returns the most recent slow-log entries (SLOWLOG GET).
+	// count caps how many entries the server returns; 0 falls back to
+	// the implementation's default (~50).
+	SlowLog(ctx context.Context, count int64) ([]SlowLogEntry, error)
+
 	// Close releases the underlying connections.
 	Close() error
+}
+
+// CommandStat is one row from `INFO commandstats`.
+type CommandStat struct {
+	Command       string
+	Calls         int64
+	UsecTotal     int64
+	UsecPerCall   float64
+	RejectedCalls int64
+	FailedCalls   int64
+}
+
+// SlowLogEntry mirrors one record from `SLOWLOG GET`. Time and
+// Duration are wrapped in real Go types; the Command / Args split
+// matches Redis's own ("first array element is the command, the rest
+// are arguments").
+type SlowLogEntry struct {
+	ID         int64
+	At         time.Time
+	Duration   time.Duration
+	Command    string
+	Args       []string
+	ClientAddr string
+	ClientName string
 }
 
 // ScanPage is one cursor-paged window of a SCAN walk.
@@ -437,7 +472,108 @@ func clipString(s string, maxBytes int) string {
 	return s[:cut] + "…"
 }
 
+// defaultSlowLogCount caps how many entries SlowLog asks for when the
+// caller passes 0. The dashboard surface shows a paged table, so a
+// modest cap keeps the round-trip predictable on busy servers.
+const defaultSlowLogCount int64 = 50
+
+func (c *standaloneClient) CommandStats(ctx context.Context) ([]CommandStat, error) {
+	raw, err := c.rdb.Info(ctx, "commandstats").Result()
+	if err != nil {
+		return nil, err
+	}
+	return parseCommandStats(raw), nil
+}
+
+func (c *standaloneClient) SlowLog(ctx context.Context, count int64) ([]SlowLogEntry, error) {
+	if count <= 0 {
+		count = defaultSlowLogCount
+	}
+	entries, err := c.rdb.SlowLogGet(ctx, count).Result()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SlowLogEntry, 0, len(entries))
+	for _, e := range entries {
+		cmd := ""
+		var args []string
+		if len(e.Args) > 0 {
+			cmd = e.Args[0]
+			if len(e.Args) > 1 {
+				args = append(args, e.Args[1:]...)
+			}
+		}
+		out = append(out, SlowLogEntry{
+			ID:         e.ID,
+			At:         e.Time,
+			Duration:   e.Duration,
+			Command:    cmd,
+			Args:       args,
+			ClientAddr: e.ClientAddr,
+			ClientName: e.ClientName,
+		})
+	}
+	return out, nil
+}
+
 func (c *standaloneClient) Close() error { return c.rdb.Close() }
+
+// parseCommandStats turns the INFO commandstats text payload into
+// CommandStat rows. Each line looks like:
+//
+//	cmdstat_get:calls=1234,usec=5678,usec_per_call=4.61,rejected_calls=0,failed_calls=0
+//
+// Lines without the `cmdstat_` prefix (section headers, blanks) are
+// ignored. Malformed pairs are silently skipped so a single bad row
+// doesn't poison the entire response.
+func parseCommandStats(raw string) []CommandStat {
+	out := make([]CommandStat, 0, 32)
+	for _, line := range strings.Split(raw, "\n") {
+		line = strings.TrimRight(line, "\r")
+		if !strings.HasPrefix(line, "cmdstat_") {
+			continue
+		}
+		colon := strings.IndexByte(line, ':')
+		if colon < 0 {
+			continue
+		}
+		cmd := strings.TrimPrefix(line[:colon], "cmdstat_")
+		stat := CommandStat{Command: cmd}
+		for _, kv := range strings.Split(line[colon+1:], ",") {
+			eq := strings.IndexByte(kv, '=')
+			if eq < 0 {
+				continue
+			}
+			k, v := kv[:eq], kv[eq+1:]
+			switch k {
+			case "calls":
+				stat.Calls = parseInt64(v)
+			case "usec":
+				stat.UsecTotal = parseInt64(v)
+			case "usec_per_call":
+				stat.UsecPerCall = parseFloat64(v)
+			case "rejected_calls":
+				stat.RejectedCalls = parseInt64(v)
+			case "failed_calls":
+				stat.FailedCalls = parseInt64(v)
+			}
+		}
+		if stat.Calls > 0 {
+			out = append(out, stat)
+		}
+	}
+	return out
+}
+
+func parseInt64(s string) int64 {
+	n, _ := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+	return n
+}
+
+func parseFloat64(s string) float64 {
+	f, _ := strconv.ParseFloat(strings.TrimSpace(s), 64)
+	return f
+}
 
 // parseInfo turns the colon-separated INFO format into a flat map.
 // Section headers (lines starting with "# ") and blank lines are

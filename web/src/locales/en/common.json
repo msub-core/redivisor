@@ -46,7 +46,8 @@
     "submit": "Finish",
     "save": "Save",
     "cancel": "Cancel",
-    "error": "Error"
+    "error": "Error",
+    "refresh": "Refresh"
   },
   "timezone_picker": {
     "title": "Select timezone",
@@ -171,6 +172,42 @@
         "create_failed": "Could not register the instance.",
         "generic": "The request failed."
       }
+    }
+  },
+  "stats": {
+    "commandstats": {
+      "title": "Command stats",
+      "subtitle": "Per-command totals from INFO commandstats (top 20). Click a column to re-sort.",
+      "empty": "No commands have been invoked yet, or this Redis build doesn't expose commandstats.",
+      "columns": {
+        "command": "Command",
+        "calls": "Calls",
+        "total": "Total",
+        "per_call": "Avg",
+        "failed": "Failed"
+      },
+      "errors": {
+        "unavailable": "INFO commandstats is unavailable on this server."
+      }
+    },
+    "slowlog": {
+      "title": "Slow log",
+      "subtitle": "Recent slow-log entries (SLOWLOG GET). The buffer is bounded by `slowlog-max-len` on the server.",
+      "empty": "Slow log is empty.",
+      "count": "Show",
+      "columns": {
+        "when": "When",
+        "duration": "Duration",
+        "command": "Command",
+        "client": "Client"
+      },
+      "errors": {
+        "unavailable": "SLOWLOG GET is unavailable on this server."
+      }
+    },
+    "errors": {
+      "connect_failed": "Could not connect to the Redis instance.",
+      "generic": "The request failed."
     }
   },
   "keys": {

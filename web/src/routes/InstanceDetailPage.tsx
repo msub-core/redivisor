@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 
+import { CommandStatsCard } from '@/components/features/CommandStatsCard';
 import { DeleteInstanceDialog } from '@/components/features/DeleteInstanceDialog';
 import { KeyBrowser } from '@/components/features/KeyBrowser';
+import { SlowLogCard } from '@/components/features/SlowLogCard';
 import { api, ApiError, type BackupRunResult, type Instance, type PingResult, qk } from '@/lib/api';
 import { formatBytes } from '@/lib/format';
 
@@ -183,6 +185,10 @@ export function InstanceDetailPage() {
       </section>
 
       <KeyBrowser instanceID={inst.id} />
+
+      <CommandStatsCard instanceID={inst.id} />
+
+      <SlowLogCard instanceID={inst.id} />
 
       <DeleteInstanceDialog
         open={showDelete}

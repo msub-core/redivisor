@@ -69,6 +69,10 @@ func (f *fakeClient) KeyTTL(_ context.Context, _ string) (time.Duration, error) 
 func (f *fakeClient) PreviewKey(_ context.Context, _ string, _ string, _ int) (redisx.KeyPreview, error) {
 	return redisx.KeyPreview{}, nil
 }
+func (f *fakeClient) CommandStats(_ context.Context) ([]redisx.CommandStat, error) { return nil, nil }
+func (f *fakeClient) SlowLog(_ context.Context, _ int64) ([]redisx.SlowLogEntry, error) {
+	return nil, nil
+}
 
 func (f *fakeClient) Close() error {
 	f.mu.Lock()

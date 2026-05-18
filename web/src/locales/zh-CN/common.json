@@ -46,7 +46,8 @@
     "submit": "完成",
     "save": "保存",
     "cancel": "取消",
-    "error": "错误"
+    "error": "错误",
+    "refresh": "刷新"
   },
   "timezone_picker": {
     "title": "选择时区",
@@ -171,6 +172,42 @@
         "create_failed": "无法注册实例。",
         "generic": "请求失败。"
       }
+    }
+  },
+  "stats": {
+    "commandstats": {
+      "title": "命令统计",
+      "subtitle": "INFO commandstats 中各命令的累计统计（前 20 条）。点击列标题切换排序。",
+      "empty": "尚未执行任何命令，或该 Redis 构建未导出 commandstats。",
+      "columns": {
+        "command": "命令",
+        "calls": "调用次数",
+        "total": "总耗时",
+        "per_call": "平均",
+        "failed": "失败"
+      },
+      "errors": {
+        "unavailable": "当前服务器不支持 INFO commandstats。"
+      }
+    },
+    "slowlog": {
+      "title": "慢日志",
+      "subtitle": "最近的慢日志条目（SLOWLOG GET）。保留长度受服务器 slowlog-max-len 限制。",
+      "empty": "慢日志为空。",
+      "count": "显示",
+      "columns": {
+        "when": "时间",
+        "duration": "耗时",
+        "command": "命令",
+        "client": "客户端"
+      },
+      "errors": {
+        "unavailable": "当前服务器不支持 SLOWLOG GET。"
+      }
+    },
+    "errors": {
+      "connect_failed": "无法连接到 Redis 实例。",
+      "generic": "请求失败。"
     }
   },
   "keys": {

@@ -2,6 +2,7 @@ import { apiFetch } from './client';
 import type {
   BackupRun,
   BackupRunResult,
+  CommandStat,
   CompleteSetupRequest,
   CreateInstanceRequest,
   CurrentUser,
@@ -11,6 +12,8 @@ import type {
   LoginRequest,
   PingResult,
   SetupStatus,
+  SlowLogEntry,
+  UpdateInstanceRequest,
   VersionInfo,
 } from './types';
 
@@ -35,12 +38,32 @@ export const api = {
     get: (id: string) => apiFetch<Instance>(`/api/v1/instances/${encodeURIComponent(id)}`),
     create: (body: CreateInstanceRequest) =>
       apiFetch<Instance>('/api/v1/instances', { method: 'POST', body }),
+    update: (id: string, body: UpdateInstanceRequest) =>
+      apiFetch<Instance>(`/api/v1/instances/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body,
+      }),
     remove: (id: string) =>
       apiFetch<void>(`/api/v1/instances/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     ping: (id: string) =>
       apiFetch<PingResult>(`/api/v1/instances/${encodeURIComponent(id)}/ping`, {
         method: 'POST',
       }),
+  },
+
+  stats: {
+    commandStats: (instanceID: string) =>
+      apiFetch<CommandStat[]>(
+        `/api/v1/instances/${encodeURIComponent(instanceID)}/commandstats`,
+      ),
+    slowLog: (instanceID: string, count?: number) => {
+      const qs = new URLSearchParams();
+      if (count !== undefined) qs.set('count', String(count));
+      const suffix = qs.toString() ? `?${qs.toString()}` : '';
+      return apiFetch<SlowLogEntry[]>(
+        `/api/v1/instances/${encodeURIComponent(instanceID)}/slowlog${suffix}`,
+      );
+    },
   },
 
   keys: {
