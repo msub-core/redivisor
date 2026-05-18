@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronUp, LogOut } from 'lucide-react';
+import { ChevronUp, LogOut, type LucideIcon,Settings } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet } from 'react-router-dom';
@@ -55,7 +55,7 @@ function Sidebar() {
 
       <div className="mt-auto flex flex-col gap-2">
         <nav className="flex flex-col gap-1">
-          <SidebarItem to="/settings" label={t('nav.settings')} />
+          <SidebarItem to="/settings" label={t('nav.settings')} icon={Settings} />
         </nav>
         <SidebarUserMenu />
       </div>
@@ -89,11 +89,14 @@ function SidebarItem({
   label,
   end,
   count,
+  icon: Icon,
 }: {
   to: string;
   label: string;
   end?: boolean;
   count?: number;
+  /** Optional leading icon; when provided it replaces the default dot indicator. */
+  icon?: LucideIcon;
 }) {
   return (
     <NavLink
@@ -110,13 +113,24 @@ function SidebarItem({
     >
       {({ isActive }) => (
         <>
-          <span
-            aria-hidden
-            className={cn(
-              'h-1.5 w-1.5 shrink-0 rounded-full',
-              isActive ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-fg-faint)]',
-            )}
-          />
+          {Icon ? (
+            <Icon
+              size={14}
+              aria-hidden
+              className={cn(
+                'shrink-0',
+                isActive ? 'text-[var(--color-app-fg)]' : 'text-[var(--color-fg-faint)]',
+              )}
+            />
+          ) : (
+            <span
+              aria-hidden
+              className={cn(
+                'h-1.5 w-1.5 shrink-0 rounded-full',
+                isActive ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-fg-faint)]',
+              )}
+            />
+          )}
           <span className="min-w-0 flex-1 truncate">{label}</span>
           {typeof count === 'number' ? (
             <span className="font-mono text-[11px] text-[var(--color-fg-faint)] tabular-nums">
