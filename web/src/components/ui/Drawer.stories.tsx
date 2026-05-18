@@ -35,7 +35,7 @@ export const PingResult: Story = {
             <DrawerSection title="Response">
               <DrawerKV
                 rows={[
-                  ['ping', <span className="text-[var(--color-success)]">PONG</span>],
+                  ['ping', <span key="pong" className="text-[var(--color-success)]">PONG</span>],
                   ['round-trip', '0.82 ms'],
                 ]}
               />
