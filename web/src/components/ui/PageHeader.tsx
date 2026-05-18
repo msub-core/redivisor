@@ -66,7 +66,7 @@ export function PageHeader({
       ) : null}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold tracking-tight text-[var(--color-app-fg)]">
+          <h1 className="truncate text-2xl font-semibold tracking-tight text-[var(--color-app-fg)]">
             {title}
           </h1>
           {meta ? (

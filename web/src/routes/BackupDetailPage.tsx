@@ -88,7 +88,7 @@ export function BackupDetailPage() {
         </Link>
         <header className="mt-3 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="font-mono text-xl font-semibold tracking-tight">{r.id}</h1>
+            <h1 className="font-mono text-2xl font-semibold tracking-tight">{r.id}</h1>
             <p className="mt-1 text-sm text-[var(--color-muted-fg)]">
               {instance.data ? (
                 <Link to={`/instances/${instance.data.id}`} className="hover:underline">

@@ -51,7 +51,7 @@ export function LoginPage() {
 
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-7 px-6 py-12">
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-app-fg)]">
+          <h1 className="text-3xl font-semibold tracking-tight text-[var(--color-app-fg)]">
             {t('login.title')}
           </h1>
           <p className="text-sm text-[var(--color-muted-fg)]">{t('login.subtitle')}</p>

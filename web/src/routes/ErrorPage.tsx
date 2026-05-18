@@ -17,7 +17,7 @@ export function ErrorPage({ error, reset }: Props) {
   return (
     <div className="grid min-h-full place-items-center px-6 py-12">
       <div className="w-full max-w-md text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{t('error_page.title')}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{t('error_page.title')}</h1>
         <p className="mt-2 text-sm text-[var(--color-muted-fg)]">{t('error_page.body')}</p>
         {error?.message ? (
           <p className="mt-4 font-mono text-xs break-all text-[var(--color-danger)]">

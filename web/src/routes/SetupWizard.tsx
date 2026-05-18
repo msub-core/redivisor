@@ -384,7 +384,7 @@ function DonePanel({ onSkip }: { onSkip: () => void }) {
 function Heading({ title, body }: { title: string; body: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h2 className="text-2xl font-semibold tracking-tight text-[var(--color-app-fg)]">{title}</h2>
+      <h2 className="text-3xl font-semibold tracking-tight text-[var(--color-app-fg)]">{title}</h2>
       <p className="text-sm text-[var(--color-muted-fg)]">{body}</p>
     </div>
   );

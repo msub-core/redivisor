@@ -91,7 +91,7 @@ export function InstanceDetailPage() {
         </Link>
         <header className="mt-3 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{inst.name}</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">{inst.name}</h1>
             <p className="mt-1 font-mono text-xs text-[var(--color-muted-fg)]">{inst.id}</p>
           </div>
           <div className="flex items-center gap-2">
