@@ -9,10 +9,15 @@ import { Toaster } from 'sonner';
 import { App } from '@/App';
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
 import { ApiError } from '@/lib/api';
+import { bootstrapTheme } from '@/lib/theme';
 import { toast } from '@/lib/toast';
 import { ErrorPage } from '@/routes/ErrorPage';
 
 import '@/index.css';
+
+// Seed the saved theme onto <html> before React mounts so the first
+// paint already uses the right palette.
+bootstrapTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {

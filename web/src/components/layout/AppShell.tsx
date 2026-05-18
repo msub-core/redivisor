@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet } from 'react-router-dom';
 
 import { api, type ApiError, type BackupRun, type Instance, qk } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth';
+import { cn } from '@/lib/cn';
 
 // AppShell is the persistent chrome for the authenticated app: a
 // fixed-width sidebar with the navigation and the user menu, a short
@@ -53,7 +53,10 @@ function Sidebar() {
         <SidebarItem to="/backups" label={t('nav.backups')} count={backupsQ.data?.length} />
       </nav>
 
-      <div className="mt-auto">
+      <div className="mt-auto flex flex-col gap-2">
+        <nav className="flex flex-col gap-1">
+          <SidebarItem to="/settings" label={t('nav.settings')} />
+        </nav>
         <SidebarUserMenu />
       </div>
     </aside>

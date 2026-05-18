@@ -7,6 +7,7 @@
     "dashboard": "대시보드",
     "instances": "인스턴스",
     "backups": "백업",
+    "settings": "설정",
     "section": {
       "workspace": "워크스페이스"
     }
@@ -82,6 +83,23 @@
     "dark": "다크",
     "system": "시스템"
   },
+  "settings": {
+    "title": "설정",
+    "subtitle": "표시 환경을 원하는 대로 조정하세요. 변경 사항은 이 브라우저에 저장됩니다.",
+    "appearance": {
+      "title": "테마",
+      "subtitle": "라이트/다크 모드 또는 시스템 설정을 따릅니다."
+    },
+    "language": {
+      "title": "언어",
+      "subtitle": "대시보드 전체에 적용되는 표시 언어입니다."
+    },
+    "theme_options": {
+      "system_hint": "운영체제 설정을 따릅니다.",
+      "light_hint": "항상 라이트 모드로 표시합니다.",
+      "dark_hint": "항상 다크 모드로 표시합니다."
+    }
+  },
   "common": {
     "loading": "불러오는 중...",
     "next": "다음",
@@ -90,7 +108,8 @@
     "save": "저장",
     "cancel": "취소",
     "error": "오류",
-    "refresh": "새로고침"
+    "refresh": "새로고침",
+    "close": "닫기"
   },
   "timezone_picker": {
     "title": "타임존 선택",
@@ -176,7 +195,8 @@
           "ping_failed": "PING 응답이 없습니다.",
           "info_failed": "INFO 응답을 받지 못했습니다.",
           "generic": "연결 점검에 실패했습니다."
-        }
+        },
+        "drawer_title": "PING 결과"
       },
       "edit": {
         "action": "수정"
@@ -193,6 +213,16 @@
         "load": "인스턴스 정보를 불러올 수 없습니다.",
         "not_found": "존재하지 않는 인스턴스입니다.",
         "delete_failed": "삭제에 실패했습니다."
+      },
+      "backup": {
+        "drawer_title": "백업 결과",
+        "toast_success": "백업 {{runId}}이(가) 완료되었습니다."
+      },
+      "recent_backups": {
+        "title": "최근 백업",
+        "subtitle": "이 인스턴스의 마지막 5건.",
+        "empty": "이 인스턴스의 백업이 아직 없습니다.",
+        "view_all": "전체 보기"
       }
     },
     "create": {

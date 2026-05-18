@@ -7,6 +7,7 @@
     "dashboard": "Dashboard",
     "instances": "Instances",
     "backups": "Backups",
+    "settings": "Settings",
     "section": {
       "workspace": "Workspace"
     }
@@ -82,6 +83,23 @@
     "dark": "Dark",
     "system": "System"
   },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Tailor how the dashboard looks. Changes are saved to this browser.",
+    "appearance": {
+      "title": "Theme",
+      "subtitle": "Pick light, dark, or follow your operating system."
+    },
+    "language": {
+      "title": "Language",
+      "subtitle": "Display language applied across the dashboard."
+    },
+    "theme_options": {
+      "system_hint": "Follows your operating system setting.",
+      "light_hint": "Always display the light palette.",
+      "dark_hint": "Always display the dark palette."
+    }
+  },
   "common": {
     "loading": "Loading...",
     "next": "Next",
@@ -90,7 +108,8 @@
     "save": "Save",
     "cancel": "Cancel",
     "error": "Error",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "close": "Close"
   },
   "timezone_picker": {
     "title": "Select timezone",
@@ -176,7 +195,8 @@
           "ping_failed": "PING did not respond.",
           "info_failed": "INFO did not respond.",
           "generic": "Connection check failed."
-        }
+        },
+        "drawer_title": "Ping result"
       },
       "edit": {
         "action": "Edit"
@@ -193,6 +213,16 @@
         "load": "Could not load the instance.",
         "not_found": "Instance not found.",
         "delete_failed": "Could not delete the instance."
+      },
+      "backup": {
+        "drawer_title": "Backup result",
+        "toast_success": "Backup {{runId}} completed."
+      },
+      "recent_backups": {
+        "title": "Recent backups",
+        "subtitle": "Last 5 runs for this instance.",
+        "empty": "No backups for this instance yet.",
+        "view_all": "View all"
       }
     },
     "create": {

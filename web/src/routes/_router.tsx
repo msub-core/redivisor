@@ -22,6 +22,9 @@ const BackupsPage = lazy(() =>
 const BackupDetailPage = lazy(() =>
   import('@/routes/BackupDetailPage').then((m) => ({ default: m.BackupDetailPage })),
 );
+const SettingsPage = lazy(() =>
+  import('@/routes/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
 const LoginPage = lazy(() => import('@/routes/LoginPage').then((m) => ({ default: m.LoginPage })));
 const SetupWizard = lazy(() =>
   import('@/routes/SetupWizard').then((m) => ({ default: m.SetupWizard })),
@@ -54,6 +57,7 @@ export function AppRouter() {
               <Route path="instances/:id" element={<InstanceDetailPage />} />
               <Route path="backups" element={<BackupsPage />} />
               <Route path="backups/:id" element={<BackupDetailPage />} />
+              <Route path="settings" element={<SettingsPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>

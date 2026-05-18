@@ -7,6 +7,7 @@
     "dashboard": "仪表板",
     "instances": "实例",
     "backups": "备份",
+    "settings": "设置",
     "section": {
       "workspace": "工作区"
     }
@@ -82,6 +83,23 @@
     "dark": "深色",
     "system": "跟随系统"
   },
+  "settings": {
+    "title": "设置",
+    "subtitle": "按你的偏好调整显示。更改仅保存在当前浏览器中。",
+    "appearance": {
+      "title": "主题",
+      "subtitle": "选择浅色、深色或跟随系统。"
+    },
+    "language": {
+      "title": "语言",
+      "subtitle": "整个仪表板使用的显示语言。"
+    },
+    "theme_options": {
+      "system_hint": "跟随操作系统设置。",
+      "light_hint": "始终使用浅色配色。",
+      "dark_hint": "始终使用深色配色。"
+    }
+  },
   "common": {
     "loading": "加载中……",
     "next": "下一步",
@@ -90,7 +108,8 @@
     "save": "保存",
     "cancel": "取消",
     "error": "错误",
-    "refresh": "刷新"
+    "refresh": "刷新",
+    "close": "关闭"
   },
   "timezone_picker": {
     "title": "选择时区",
@@ -176,7 +195,8 @@
           "ping_failed": "PING 无响应。",
           "info_failed": "INFO 无响应。",
           "generic": "连接检查失败。"
-        }
+        },
+        "drawer_title": "PING 结果"
       },
       "edit": {
         "action": "编辑"
@@ -193,6 +213,16 @@
         "load": "无法加载实例信息。",
         "not_found": "实例不存在。",
         "delete_failed": "删除失败。"
+      },
+      "backup": {
+        "drawer_title": "备份结果",
+        "toast_success": "备份 {{runId}} 完成。"
+      },
+      "recent_backups": {
+        "title": "最近备份",
+        "subtitle": "本实例最近 5 次运行。",
+        "empty": "本实例尚无备份。",
+        "view_all": "查看全部"
       }
     },
     "create": {
