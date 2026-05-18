@@ -6,7 +6,10 @@
   "nav": {
     "dashboard": "대시보드",
     "instances": "인스턴스",
-    "backups": "백업"
+    "backups": "백업",
+    "section": {
+      "workspace": "워크스페이스"
+    }
   },
   "home": {
     "title": "시작하기",

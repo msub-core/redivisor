@@ -6,7 +6,10 @@
   "nav": {
     "dashboard": "Dashboard",
     "instances": "Instances",
-    "backups": "Backups"
+    "backups": "Backups",
+    "section": {
+      "workspace": "Workspace"
+    }
   },
   "home": {
     "title": "Getting started",

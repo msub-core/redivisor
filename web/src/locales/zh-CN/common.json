@@ -6,7 +6,10 @@
   "nav": {
     "dashboard": "仪表板",
     "instances": "实例",
-    "backups": "备份"
+    "backups": "备份",
+    "section": {
+      "workspace": "工作区"
+    }
   },
   "home": {
     "title": "开始使用",
