@@ -50,6 +50,40 @@ createRoot(rootElement).render(
         </BrowserRouter>
       </QueryClientProvider>
     </ErrorBoundary>
-    <Toaster position="top-center" theme="system" richColors closeButton />
+    <Toaster
+      position="top-right"
+      theme="system"
+      closeButton
+      offset={16}
+      toastOptions={{
+        unstyled: false,
+        classNames: {
+          toast:
+            'group !rounded-md !border !border-[color:var(--color-border-strong)] ' +
+            '!bg-[var(--color-surface)] !text-[var(--color-app-fg)] !font-sans ' +
+            '!shadow-lg !text-sm',
+          title: '!font-medium',
+          description: '!text-[var(--color-muted-fg)]',
+          actionButton:
+            '!bg-[var(--color-accent)] !text-[var(--color-accent-fg)] !rounded ' +
+            '!px-2 !py-1 !text-xs !font-medium',
+          cancelButton:
+            '!bg-[var(--color-muted)] !text-[var(--color-app-fg)] !rounded ' +
+            '!px-2 !py-1 !text-xs',
+          closeButton:
+            '!bg-[var(--color-surface)] !border-[color:var(--color-border)] ' +
+            '!text-[var(--color-muted-fg)]',
+          success:
+            '!border-[color:var(--color-success)]/40 ' +
+            '!bg-[color:var(--color-success)]/10',
+          error:
+            '!border-[color:var(--color-danger)]/40 ' +
+            '!bg-[color:var(--color-danger)]/10',
+          warning:
+            '!border-[color:var(--color-warning)]/40 ' +
+            '!bg-[color:var(--color-warning)]/10',
+        },
+      }}
+    />
   </StrictMode>,
 );
