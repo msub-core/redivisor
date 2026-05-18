@@ -21,6 +21,7 @@ node_modules/
 web/dist/
 web/.vite/
 web/coverage/
+web/storybook-static/
 .pnpm-store/
 *.tsbuildinfo
 
