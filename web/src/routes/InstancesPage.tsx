@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, Database, Plus, RefreshCw } from 'lucide-react';
+import { ChevronRight, Database, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -17,12 +17,14 @@ import { Spinner } from '@/components/ui/Spinner';
 import { StatGrid } from '@/components/ui/StatGrid';
 import { Tag } from '@/components/ui/Tag';
 import { api, type ApiError, type Instance, qk, type Topology } from '@/lib/api';
+import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 
 export function InstancesPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [showCreate, setShowCreate] = useState(false);
+  const [query, setQuery] = useState('');
 
   const { data, error, isPending, refetch, isFetching } = useQuery<Instance[], ApiError>({
     queryKey: qk.instances.list(),
@@ -42,6 +44,22 @@ export function InstancesPage() {
     for (const inst of data ?? []) out[inst.topology]++;
     return out;
   }, [data]);
+
+  // Client-side filter — the typical operator has a few dozen
+  // instances at most; we only swap to a server-side search if/when
+  // the list grows past a thousand. Match against name, address, id,
+  // and tags so the user can type any visible cell value.
+  const filtered = useMemo(() => {
+    if (!data) return data;
+    const q = query.trim().toLowerCase();
+    if (!q) return data;
+    return data.filter((i) => {
+      if (i.name.toLowerCase().includes(q)) return true;
+      if (i.address.toLowerCase().includes(q)) return true;
+      if (i.id.toLowerCase().includes(q)) return true;
+      return i.tags.some((tag) => tag.toLowerCase().includes(q));
+    });
+  }, [data, query]);
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -111,9 +129,16 @@ export function InstancesPage() {
         </Card>
       ) : (
         <Card>
+          <SearchBar value={query} onChange={setQuery} placeholder={t('instances.search.placeholder')} />
+          {filtered && filtered.length === 0 ? (
+            <EmptyState
+              icon={Search}
+              title={t('instances.search.empty', { query })}
+            />
+          ) : (
           <DataTable<Instance>
             rowKey={(i) => i.id}
-            rows={data}
+            rows={filtered ?? []}
             onRowClick={(i) => navigate(`/instances/${i.id}`)}
             columns={[
               {
@@ -193,6 +218,7 @@ export function InstancesPage() {
               },
             ]}
           />
+          )}
         </Card>
       )}
 
@@ -204,6 +230,41 @@ export function InstancesPage() {
           toast.success('instances.toast.created', { name: inst.name });
         }}
       />
+    </div>
+  );
+}
+
+function SearchBar({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+}) {
+  return (
+    <div className="flex items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-2">
+      <Search size={14} aria-hidden className="text-[var(--color-fg-faint)]" />
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className={cn(
+          'min-w-0 flex-1 bg-transparent text-sm text-[var(--color-app-fg)]',
+          'placeholder:text-[var(--color-fg-faint)] focus:outline-none',
+        )}
+      />
+      {value ? (
+        <IconButton
+          aria-label="Clear search"
+          size="sm"
+          onClick={() => onChange('')}
+        >
+          <X size={12} aria-hidden />
+        </IconButton>
+      ) : null}
     </div>
   );
 }
