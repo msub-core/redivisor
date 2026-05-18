@@ -1,7 +1,11 @@
 package api
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -10,28 +14,32 @@ import (
 
 	"github.com/lee101570/redivisor/internal/backup"
 	"github.com/lee101570/redivisor/internal/inventory"
+	"github.com/lee101570/redivisor/internal/storage"
 )
 
 // BackupsHandler serves the backup endpoints. Backup creation is mounted
 // under an instance (POST /instances/{id}/backups); listing and lookup
 // live at the top-level /backups subtree.
 type BackupsHandler struct {
-	runs   *backup.Repository
-	engine *backup.Engine
+	runs    *backup.Repository
+	engine  *backup.Engine
+	storage storage.Storage
 }
 
-// NewBackupsHandler builds the handler.
-func NewBackupsHandler(runs *backup.Repository, engine *backup.Engine) *BackupsHandler {
-	return &BackupsHandler{runs: runs, engine: engine}
+// NewBackupsHandler builds the handler. storage may be nil — the
+// verify endpoint reports 503 in that case.
+func NewBackupsHandler(runs *backup.Repository, engine *backup.Engine, store storage.Storage) *BackupsHandler {
+	return &BackupsHandler{runs: runs, engine: engine, storage: store}
 }
 
-// Routes returns the /backups subtree (list + get). The create endpoint
-// is registered separately by the router under /instances/{id}/backups
-// so its path reflects the parent resource.
+// Routes returns the /backups subtree (list + get + verify). The
+// create endpoint is registered separately by the router under
+// /instances/{id}/backups so its path reflects the parent resource.
 func (h *BackupsHandler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Get("/", h.list)
 	r.Get("/{id}", h.get)
+	r.Post("/{id}/verify", h.verify)
 	return r
 }
 
@@ -129,10 +137,90 @@ func (h *BackupsHandler) get(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, r, http.StatusOK, dto)
 }
 
+// verify re-reads the stored object for a run, re-computes its
+// SHA-256, and compares to what the engine recorded at write time.
+// Catches silent corruption (bit-rot on the storage side) and any
+// engine bug that ever lets the hasher and writer drift.
+//
+// The hash is over the *stored* bytes (post-compression) so a verify
+// pass doesn't have to decompress — both halves are O(file size on
+// disk).
+func (h *BackupsHandler) verify(w http.ResponseWriter, r *http.Request) {
+	if h.storage == nil {
+		WriteError(w, r, http.StatusServiceUnavailable, "verify_unavailable",
+			"verify endpoint requires a storage adapter")
+		return
+	}
+	id := chi.URLParam(r, "id")
+	run, artifacts, err := h.runs.Get(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, backup.ErrNotFound) {
+			WriteError(w, r, http.StatusNotFound, "not_found", "backup run not found")
+			return
+		}
+		WriteError(w, r, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+	if len(artifacts) == 0 {
+		WriteError(w, r, http.StatusConflict, "no_artifact",
+			"this run has no artifact to verify (likely a failed run)")
+		return
+	}
+	art := artifacts[0]
+
+	// Bound the read — verify on a multi-GB backup is expected to
+	// take a while, but we'd rather surface a 504 than queue a slow
+	// request behind an unresponsive storage backend forever.
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+	defer cancel()
+
+	body, stat, err := h.storage.Get(ctx, art.ObjectKey)
+	if err != nil {
+		if errors.Is(err, storage.ErrNotFound) {
+			WriteError(w, r, http.StatusGone, "artifact_missing",
+				"the stored object for this run is no longer present")
+			return
+		}
+		WriteError(w, r, http.StatusBadGateway, "storage_get_failed", err.Error())
+		return
+	}
+	defer body.Close()
+
+	hasher := sha256.New()
+	n, err := io.Copy(hasher, body)
+	if err != nil {
+		WriteError(w, r, http.StatusBadGateway, "storage_read_failed", err.Error())
+		return
+	}
+	computed := hex.EncodeToString(hasher.Sum(nil))
+
+	WriteJSON(w, r, http.StatusOK, verifyResultDTO{
+		RunID:          run.ID,
+		ObjectKey:      art.ObjectKey,
+		ExpectedSHA256: art.ChecksumHex,
+		ComputedSHA256: computed,
+		ChecksumMatch:  computed == art.ChecksumHex,
+		StoredBytes:    stat.Size,
+		ReadBytes:      n,
+		Compression:    string(art.Compression),
+	})
+}
+
 // --- DTOs ---
 
 type createBackupRequest struct {
 	TriggeredBy string `json:"triggered_by"`
+}
+
+type verifyResultDTO struct {
+	RunID          string `json:"run_id"`
+	ObjectKey      string `json:"object_key"`
+	ExpectedSHA256 string `json:"expected_sha256"`
+	ComputedSHA256 string `json:"computed_sha256"`
+	ChecksumMatch  bool   `json:"checksum_match"`
+	StoredBytes    int64  `json:"stored_bytes"`
+	ReadBytes      int64  `json:"read_bytes"`
+	Compression    string `json:"compression"`
 }
 
 type runResultDTO struct {

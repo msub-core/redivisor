@@ -406,6 +406,18 @@
           "checksum": "校验和"
         }
       },
+      "verify": {
+        "subtitle": "重新计算存储对象的哈希并与记录的校验和比对。",
+        "action": "校验",
+        "running": "校验中……",
+        "ok": "校验通过（已读 {{bytes}}）。",
+        "mismatch": "校验失败 —— 存储对象与记录不一致。",
+        "errors": {
+          "artifact_missing": "存储对象已不存在。",
+          "storage": "无法读取存储对象。",
+          "generic": "校验失败。"
+        }
+      },
       "errors": {
         "load": "无法加载备份信息。",
         "not_found": "备份不存在。"

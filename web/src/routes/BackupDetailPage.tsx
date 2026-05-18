@@ -1,15 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { ArrowLeft, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useParams } from 'react-router-dom';
 
 import { BackupStatusChip } from '@/components/features/BackupStatusChip';
 import {
   api,
-  type ApiError,
+  ApiError,
   type BackupArtifact,
   type BackupRun,
   type Instance,
+  type VerifyResult,
   qk,
 } from '@/lib/api';
 import { formatBytes, formatDuration } from '@/lib/format';
@@ -152,9 +153,77 @@ export function BackupDetailPage() {
             {t('backups.detail.artifacts.empty')}
           </p>
         ) : (
-          <ArtifactsTable artifacts={r.artifacts} />
+          <>
+            <ArtifactsTable artifacts={r.artifacts} />
+            <VerifyBlock runID={r.id} />
+          </>
         )}
       </section>
+    </div>
+  );
+}
+
+function VerifyBlock({ runID }: { runID: string }) {
+  const { t } = useTranslation();
+  const verify = useMutation<VerifyResult, ApiError>({
+    mutationFn: () => api.backups.verify(runID),
+  });
+
+  return (
+    <div className="mt-4 flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs text-[var(--color-muted-fg)]">
+          {t('backups.detail.verify.subtitle')}
+        </p>
+        <button
+          type="button"
+          onClick={() => verify.mutate()}
+          disabled={verify.isPending}
+          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm text-[var(--color-app-fg)] transition-opacity enabled:hover:bg-[var(--color-muted)] disabled:opacity-50"
+        >
+          <ShieldCheck size={14} aria-hidden="true" />
+          {verify.isPending ? t('backups.detail.verify.running') : t('backups.detail.verify.action')}
+        </button>
+      </div>
+
+      {verify.isError ? (
+        <p className="text-sm text-[var(--color-danger)]" role="alert">
+          {verify.error.code === 'artifact_missing'
+            ? t('backups.detail.verify.errors.artifact_missing')
+            : verify.error.code === 'storage_get_failed' || verify.error.code === 'storage_read_failed'
+              ? t('backups.detail.verify.errors.storage')
+              : (verify.error.message ?? t('backups.detail.verify.errors.generic'))}
+        </p>
+      ) : null}
+
+      {verify.isSuccess ? (
+        <div
+          className={`rounded-md border p-3 text-sm ${
+            verify.data.checksum_match
+              ? 'border-[var(--color-success)]/40 bg-[var(--color-success)]/5 text-[var(--color-success)]'
+              : 'border-[var(--color-danger)]/40 bg-[var(--color-danger)]/5 text-[var(--color-danger)]'
+          }`}
+        >
+          <div className="flex items-center gap-2 font-medium">
+            {verify.data.checksum_match ? (
+              <ShieldCheck size={14} aria-hidden="true" />
+            ) : (
+              <ShieldAlert size={14} aria-hidden="true" />
+            )}
+            {verify.data.checksum_match
+              ? t('backups.detail.verify.ok', { bytes: formatBytes(verify.data.read_bytes) })
+              : t('backups.detail.verify.mismatch')}
+          </div>
+          {!verify.data.checksum_match ? (
+            <dl className="mt-2 grid grid-cols-[6rem_1fr] gap-y-1 font-mono text-[10px]">
+              <dt>expected</dt>
+              <dd className="break-all">{verify.data.expected_sha256}</dd>
+              <dt>computed</dt>
+              <dd className="break-all">{verify.data.computed_sha256}</dd>
+            </dl>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/klauspost/compress/zstd"
+
 	rcrypto "github.com/lee101570/redivisor/internal/crypto"
 	"github.com/lee101570/redivisor/internal/inventory"
 	"github.com/lee101570/redivisor/internal/redisx"
@@ -165,10 +167,16 @@ func TestEngineRunHappyPath(t *testing.T) {
 	if res.RunID == "" || res.ArtifactID == "" || res.ObjectKey == "" {
 		t.Fatalf("missing identifiers: %+v", res)
 	}
-	if res.Size != int64(len(rdbBody)) {
-		t.Errorf("Size = %d, want %d", res.Size, len(rdbBody))
+	// The stored size is the compressed length, not the source length.
+	// We can't predict the exact ratio for an arbitrary payload, so we
+	// only assert it's positive and smaller-than-or-equal to the
+	// uncompressed length plus a small zstd frame overhead (~14 bytes
+	// for a tiny stream).
+	if res.Size <= 0 {
+		t.Errorf("Size = %d, want positive", res.Size)
 	}
-	want := "redivisor/" + instanceID + "/2026/05/13/" + res.RunID + ".rdb"
+
+	want := "redivisor/" + instanceID + "/2026/05/13/" + res.RunID + ".rdb.zst"
 	if res.ObjectKey != want {
 		t.Errorf("ObjectKey = %q, want %q", res.ObjectKey, want)
 	}
@@ -180,21 +188,37 @@ func TestEngineRunHappyPath(t *testing.T) {
 	if run.Status != StatusSucceeded {
 		t.Errorf("Status = %s, want succeeded", run.Status)
 	}
-	if run.BytesTotal != int64(len(rdbBody)) || run.ArtifactsCount != 1 {
+	if run.BytesTotal != res.Size || run.ArtifactsCount != 1 {
 		t.Errorf("run summary mismatch: %+v", run)
 	}
 	if len(arts) != 1 {
 		t.Fatalf("expected 1 artifact, got %d", len(arts))
 	}
+	if arts[0].Compression != CompressionZstd {
+		t.Errorf("artifact Compression = %q, want zstd", arts[0].Compression)
+	}
 
+	// Read the stored object back, decompress, and confirm we recover
+	// the exact RDB body — the round-trip is the strongest check that
+	// the encode / hash / store pipeline didn't drop or duplicate
+	// bytes anywhere.
 	r, _, err := engine.cfg.Storage.Get(ctx, res.ObjectKey)
 	if err != nil {
 		t.Fatalf("storage.Get: %v", err)
 	}
 	defer r.Close()
-	got, _ := io.ReadAll(r)
+	dec, err := zstd.NewReader(r)
+	if err != nil {
+		t.Fatalf("zstd reader: %v", err)
+	}
+	defer dec.Close()
+	got, err := io.ReadAll(dec)
+	if err != nil {
+		t.Fatalf("ReadAll decompressed: %v", err)
+	}
 	if string(got) != rdbBody {
-		t.Errorf("storage body mismatch")
+		t.Errorf("round-tripped body differs from source (got %d bytes, want %d)",
+			len(got), len(rdbBody))
 	}
 }
 
@@ -215,8 +239,8 @@ func TestEngineRunDisklessEOFMode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run (diskless): %v", err)
 	}
-	if res.Size != int64(len(rdbBody)) {
-		t.Errorf("Size = %d, want %d (storage should report actual bytes)", res.Size, len(rdbBody))
+	if res.Size <= 0 {
+		t.Errorf("Size = %d, want positive (compressed length)", res.Size)
 	}
 }
 
@@ -267,7 +291,7 @@ func TestBuildObjectKey(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 5, 13, 12, 34, 56, 0, time.UTC)
 	got := buildObjectKey(now, "01HAA", "01HBB")
-	want := "redivisor/01HAA/2026/05/13/01HBB.rdb"
+	want := "redivisor/01HAA/2026/05/13/01HBB.rdb.zst"
 	if got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}

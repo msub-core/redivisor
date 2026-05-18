@@ -138,6 +138,17 @@ export interface BackupRunResult {
   checksum: string;
 }
 
+export interface VerifyResult {
+  run_id: string;
+  object_key: string;
+  expected_sha256: string;
+  computed_sha256: string;
+  checksum_match: boolean;
+  stored_bytes: number;
+  read_bytes: number;
+  compression: 'none' | 'zstd';
+}
+
 // --- Key browser -----------------------------------------------------
 
 export type RedisKeyType = 'string' | 'list' | 'hash' | 'set' | 'zset' | 'stream' | 'none';

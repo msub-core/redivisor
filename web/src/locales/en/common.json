@@ -406,6 +406,18 @@
           "checksum": "Checksum"
         }
       },
+      "verify": {
+        "subtitle": "Re-hash the stored object and compare to the recorded checksum.",
+        "action": "Verify checksum",
+        "running": "Verifying…",
+        "ok": "Checksum matches ({{bytes}} read).",
+        "mismatch": "Checksum mismatch — the stored object does not match what was written.",
+        "errors": {
+          "artifact_missing": "The stored object is no longer present.",
+          "storage": "Could not read the stored object.",
+          "generic": "Verification failed."
+        }
+      },
       "errors": {
         "load": "Could not load the backup run.",
         "not_found": "Backup run not found."

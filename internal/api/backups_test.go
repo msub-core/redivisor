@@ -132,7 +132,7 @@ func newBackupTestRig(t *testing.T) *backupTestRig {
 	router := NewRouter(RouterConfig{
 		Logger:  zerolog.Nop(),
 		Health:  NewHealthHandler(),
-		Backups: NewBackupsHandler(runs, engine),
+		Backups: NewBackupsHandler(runs, engine, local),
 	})
 
 	return &backupTestRig{
@@ -226,6 +226,70 @@ func TestBackupGetUnknown(t *testing.T) {
 	rig.router.ServeHTTP(rec, loopbackRequest(http.MethodGet, "/api/v1/backups/01HZZZNOPE0000000000000000", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
+	}
+}
+
+func TestBackupVerifyRoundTrip(t *testing.T) {
+	t.Parallel()
+	rig := newBackupTestRig(t)
+
+	// Create a backup so there's something to verify.
+	rec := httptest.NewRecorder()
+	rig.router.ServeHTTP(rec, loopbackRequest(
+		http.MethodPost,
+		"/api/v1/instances/"+rig.instanceID+"/backups",
+		bytes.NewBufferString(`{"triggered_by":"verify-test"}`),
+	))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create status = %d", rec.Code)
+	}
+	var created struct {
+		Data runResultDTO `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode create: %v", err)
+	}
+
+	// Verify.
+	rec = httptest.NewRecorder()
+	rig.router.ServeHTTP(rec, loopbackRequest(
+		http.MethodPost,
+		"/api/v1/backups/"+created.Data.RunID+"/verify",
+		nil,
+	))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("verify status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	var verified struct {
+		Data verifyResultDTO `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &verified); err != nil {
+		t.Fatalf("decode verify: %v", err)
+	}
+	if !verified.Data.ChecksumMatch {
+		t.Errorf("checksum mismatch: expected=%q computed=%q",
+			verified.Data.ExpectedSHA256, verified.Data.ComputedSHA256)
+	}
+	if verified.Data.Compression != "zstd" {
+		t.Errorf("compression = %q, want zstd", verified.Data.Compression)
+	}
+	if verified.Data.StoredBytes <= 0 || verified.Data.ReadBytes != verified.Data.StoredBytes {
+		t.Errorf("size mismatch: %+v", verified.Data)
+	}
+}
+
+func TestBackupVerifyUnknownRun(t *testing.T) {
+	t.Parallel()
+	rig := newBackupTestRig(t)
+
+	rec := httptest.NewRecorder()
+	rig.router.ServeHTTP(rec, loopbackRequest(
+		http.MethodPost,
+		"/api/v1/backups/01HZZZNOPE0000000000000000/verify",
+		nil,
+	))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want 404", rec.Code)
 	}
 }
 

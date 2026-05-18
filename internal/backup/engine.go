@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/klauspost/compress/zstd"
+
 	"github.com/lee101570/redivisor/internal/inventory"
 	"github.com/lee101570/redivisor/internal/redisx"
 	"github.com/lee101570/redivisor/internal/storage"
@@ -171,15 +173,51 @@ func (e *Engine) runOnce(
 	defer stream.Close()
 
 	objectKey := buildObjectKey(e.cfg.Now(), inst.ID, runID)
-	hasher := sha256.New()
-	tee := io.TeeReader(stream, hasher)
 
-	// stream.Size() returns -1 for diskless EOF-marker delivery; the
-	// storage adapter treats negative size as "stream until EOF", so
-	// we forward the value as-is.
-	stat, err := e.cfg.Storage.Put(ctx, objectKey, tee, stream.Size())
-	if err != nil {
-		return RunResult{}, fmt.Errorf("upload artifact: %w", err)
+	// Compression pipeline: the RDB body comes off the wire
+	// uncompressed, gets piped through a zstd encoder, then tee'd into
+	// a SHA-256 hasher so the recorded checksum matches the *stored*
+	// bytes (and therefore matches what /verify recomputes off disk).
+	//
+	// The producing goroutine is the encoder; the consuming goroutine
+	// is Storage.Put. The io.Pipe gives us backpressure for free —
+	// the encoder blocks when storage is slow, so we never buffer a
+	// multi-GB RDB in memory.
+	hasher := sha256.New()
+	pr, pw := io.Pipe()
+	encErrCh := make(chan error, 1)
+	go func() {
+		enc, encErr := zstd.NewWriter(pw)
+		if encErr != nil {
+			_ = pw.CloseWithError(fmt.Errorf("zstd writer: %w", encErr))
+			encErrCh <- encErr
+			return
+		}
+		_, copyErr := io.Copy(enc, stream)
+		closeErr := enc.Close()
+		// Close the pipe with whichever non-nil error landed first so
+		// the storage side sees the original cause.
+		var pipeErr error
+		switch {
+		case copyErr != nil:
+			pipeErr = copyErr
+		case closeErr != nil:
+			pipeErr = closeErr
+		}
+		_ = pw.CloseWithError(pipeErr)
+		encErrCh <- pipeErr
+	}()
+
+	// We can't predict the compressed length (zstd ratio depends on
+	// the data), so always tell storage "stream until EOF".
+	tee := io.TeeReader(pr, hasher)
+	stat, putErr := e.cfg.Storage.Put(ctx, objectKey, tee, -1)
+	encErr := <-encErrCh
+	if encErr != nil {
+		return RunResult{}, fmt.Errorf("compress RDB: %w", encErr)
+	}
+	if putErr != nil {
+		return RunResult{}, fmt.Errorf("upload artifact: %w", putErr)
 	}
 
 	checksum := hex.EncodeToString(hasher.Sum(nil))
@@ -191,7 +229,7 @@ func (e *Engine) runOnce(
 		SizeBytes:    stat.Size,
 		ChecksumAlgo: "sha256",
 		ChecksumHex:  checksum,
-		Compression:  CompressionNone,
+		Compression:  CompressionZstd,
 	})
 	if err != nil {
 		return RunResult{}, fmt.Errorf("commit run: %w", err)
@@ -213,6 +251,9 @@ func buildObjectKey(now time.Time, instanceID, runID string) string {
 		strconv.Itoa(t.Year()),
 		fmt.Sprintf("%02d", int(t.Month())),
 		fmt.Sprintf("%02d", t.Day()),
-		runID+".rdb",
+		// .zst suffix makes the file self-describing — operators
+		// pulling backups manually know to pipe through zstd -d
+		// without consulting metadata.
+		runID+".rdb.zst",
 	)
 }

@@ -12,6 +12,7 @@
 package backup_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -23,6 +24,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/klauspost/compress/zstd"
 
 	goredis "github.com/redis/go-redis/v9"
 	"github.com/testcontainers/testcontainers-go"
@@ -112,25 +115,35 @@ func runBackupAgainstContainer(t *testing.T, redisArgs []string) {
 		t.Fatal("Checksum is empty")
 	}
 
-	// Re-read the stored artifact and verify two invariants:
-	//   1. The first 5 bytes are "REDIS" — the RDB magic that every
-	//      valid dump starts with. A truncated PSYNC stream would
-	//      fail this check.
-	//   2. SHA-256 of the stored body matches what the engine
-	//      recorded; if they differ, either the storage adapter
-	//      corrupted the bytes or the hasher and writer saw
-	//      different streams.
+	// Re-read the stored artifact and verify three invariants:
+	//   1. SHA-256 of the on-disk (compressed) bytes matches what the
+	//      engine recorded — the recorded hash is over the stored
+	//      bytes so this is the same check /verify will do.
+	//   2. Stored size matches the recorded size.
+	//   3. zstd-decompressing the stored bytes yields a buffer whose
+	//      first 5 bytes are "REDIS" — the RDB magic. Catches a
+	//      compression-pipeline bug that would otherwise silently
+	//      store a truncated frame.
 	full := readArtifact(t, storageDir, res.ObjectKey)
-	if len(full) < 5 || string(full[:5]) != "REDIS" {
-		t.Fatalf("stored body does not start with RDB magic; first 16 bytes = %q",
-			truncate(full, 16))
-	}
 	sum := sha256.Sum256(full)
 	if got := hex.EncodeToString(sum[:]); got != res.Checksum {
 		t.Errorf("stored body checksum %s != recorded %s", got, res.Checksum)
 	}
 	if int64(len(full)) != res.Size {
 		t.Errorf("stored size %d != recorded %d", len(full), res.Size)
+	}
+	dec, err := zstd.NewReader(bytes.NewReader(full))
+	if err != nil {
+		t.Fatalf("zstd reader: %v", err)
+	}
+	defer dec.Close()
+	rdb, err := io.ReadAll(dec)
+	if err != nil {
+		t.Fatalf("decompress: %v", err)
+	}
+	if len(rdb) < 5 || string(rdb[:5]) != "REDIS" {
+		t.Fatalf("decompressed body does not start with RDB magic; first 16 bytes = %q",
+			truncate(rdb, 16))
 	}
 }
 

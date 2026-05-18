@@ -19,6 +19,7 @@ import type {
   UpdateInstanceRequest,
   UpsertRetentionRequest,
   UpsertScheduleRequest,
+  VerifyResult,
   VersionInfo,
 } from './types';
 
@@ -140,5 +141,9 @@ export const api = {
         `/api/v1/instances/${encodeURIComponent(instanceID)}/backups`,
         body ? { method: 'POST', body } : { method: 'POST' },
       ),
+    verify: (id: string) =>
+      apiFetch<VerifyResult>(`/api/v1/backups/${encodeURIComponent(id)}/verify`, {
+        method: 'POST',
+      }),
   },
 };
