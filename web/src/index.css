@@ -2,12 +2,21 @@
 
 /* Design tokens for redivisor.
  *
- * We keep tokens as plain CSS custom properties on :root rather than
- * inside @theme. The components reference them with arbitrary values
- * (e.g. text-[var(--color-muted-fg)]), so we never need Tailwind to
- * generate dedicated utilities — and the plain-CSS form lets us swap
- * values for dark mode with normal cascade rules instead of fighting
- * @layer / @theme precedence.
+ * Direction: "terminal-precise" — compact density, 1px hairline borders,
+ * 6px corners, Geist for body + Geist Mono for technical identifiers.
+ * Accent is Linear blue-violet (#5E6AD2): DB-agnostic and at home on
+ * both light and dark surfaces.
+ *
+ * Variable shape:
+ *   --color-app, --color-app-fg          page background / foreground
+ *   --color-surface, --color-surface-fg  card background / foreground
+ *   --color-surface-2                    nested / toolbar background
+ *   --color-muted, --color-muted-fg      subdued background / text
+ *   --color-fg-faint                     least-emphasized text
+ *   --color-border                       1px hairlines
+ *   --color-border-strong                buttons, focus, drawer edges
+ *   --color-accent + -hover/-fg/-soft/-soft-border
+ *   --color-success / --color-warning / --color-danger
  *
  * Theme resolution:
  *   - light: the :root values below.
@@ -19,52 +28,101 @@
 :root {
   color-scheme: light dark;
 
-  --color-app: hsl(220 14% 98%);
-  --color-app-fg: hsl(220 30% 12%);
+  /* surfaces & text — light */
+  --color-app: hsl(220 14% 99%);
+  --color-app-fg: hsl(240 6% 10%);
   --color-surface: hsl(0 0% 100%);
-  --color-surface-fg: hsl(220 30% 12%);
-  --color-muted: hsl(220 12% 92%);
-  --color-muted-fg: hsl(220 12% 38%);
-  --color-border: hsl(220 16% 86%);
+  --color-surface-fg: hsl(240 6% 10%);
+  --color-surface-2: hsl(240 8% 96%);
+  --color-muted: hsl(240 8% 94%);
+  --color-muted-fg: hsl(240 4% 40%);
+  --color-fg-faint: hsl(240 4% 60%);
+  --color-border: hsl(240 8% 88%);
+  --color-border-strong: hsl(240 6% 78%);
 
-  --color-accent: hsl(220 90% 56%);
-  --color-accent-fg: hsl(0 0% 100%);
+  /* accent — Linear blue-violet */
+  --color-accent: #5e6ad2;
+  --color-accent-hover: #4f5cc4;
+  --color-accent-fg: #ffffff;
+  --color-accent-soft: rgb(94 106 210 / 0.1);
+  --color-accent-soft-border: rgb(94 106 210 / 0.3);
 
-  --color-success: hsl(145 65% 42%);
-  --color-warning: hsl(38 92% 50%);
-  --color-danger: hsl(0 75% 55%);
+  /* status */
+  --color-success: hsl(150 60% 38%);
+  --color-success-fg: hsl(150 60% 96%);
+  --color-warning: hsl(35 92% 48%);
+  --color-warning-fg: hsl(35 90% 96%);
+  --color-danger: hsl(0 72% 50%);
+  --color-danger-fg: hsl(0 70% 97%);
 
+  /* typography */
   --font-sans:
-    'Inter', 'SF Pro Text', system-ui, -apple-system, 'Pretendard', 'Noto Sans KR',
-    'Apple SD Gothic Neo', sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, monospace;
+    'Geist', 'Inter', 'SF Pro Text', system-ui, -apple-system, 'Pretendard',
+    'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif;
+  --font-mono:
+    'Geist Mono', ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, monospace;
+
+  /* shape */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
-    --color-app: hsl(220 30% 8%);
-    --color-app-fg: hsl(220 18% 94%);
-    --color-surface: hsl(220 28% 13%);
-    --color-surface-fg: hsl(220 18% 94%);
-    --color-muted: hsl(220 18% 22%);
-    --color-muted-fg: hsl(220 16% 75%);
-    --color-border: hsl(220 16% 26%);
-    --color-accent: hsl(220 95% 72%);
-    --color-accent-fg: hsl(220 35% 10%);
+    --color-app: hsl(240 6% 4%);
+    --color-app-fg: hsl(240 6% 92%);
+    --color-surface: hsl(240 5% 8%);
+    --color-surface-fg: hsl(240 6% 92%);
+    --color-surface-2: hsl(240 5% 10%);
+    --color-muted: hsl(240 5% 14%);
+    --color-muted-fg: hsl(240 4% 60%);
+    --color-fg-faint: hsl(240 4% 40%);
+    --color-border: hsl(240 5% 16%);
+    --color-border-strong: hsl(240 5% 22%);
+
+    --color-accent: #7c8ae0;
+    --color-accent-hover: #8e9ae6;
+    --color-accent-fg: hsl(240 35% 8%);
+    --color-accent-soft: rgb(124 138 224 / 0.14);
+    --color-accent-soft-border: rgb(124 138 224 / 0.35);
+
+    --color-success: hsl(150 55% 55%);
+    --color-success-fg: hsl(150 60% 8%);
+    --color-warning: hsl(40 92% 60%);
+    --color-warning-fg: hsl(40 90% 10%);
+    --color-danger: hsl(0 80% 65%);
+    --color-danger-fg: hsl(0 70% 10%);
   }
 }
 
 /* Manual override that wins over the media query above. */
 .dark {
-  --color-app: hsl(220 30% 8%);
-  --color-app-fg: hsl(220 18% 94%);
-  --color-surface: hsl(220 28% 13%);
-  --color-surface-fg: hsl(220 18% 94%);
-  --color-muted: hsl(220 18% 22%);
-  --color-muted-fg: hsl(220 16% 75%);
-  --color-border: hsl(220 16% 26%);
-  --color-accent: hsl(220 95% 72%);
-  --color-accent-fg: hsl(220 35% 10%);
+  --color-app: hsl(240 6% 4%);
+  --color-app-fg: hsl(240 6% 92%);
+  --color-surface: hsl(240 5% 8%);
+  --color-surface-fg: hsl(240 6% 92%);
+  --color-surface-2: hsl(240 5% 10%);
+  --color-muted: hsl(240 5% 14%);
+  --color-muted-fg: hsl(240 4% 60%);
+  --color-fg-faint: hsl(240 4% 40%);
+  --color-border: hsl(240 5% 16%);
+  --color-border-strong: hsl(240 5% 22%);
+
+  --color-accent: #7c8ae0;
+  --color-accent-hover: #8e9ae6;
+  --color-accent-fg: hsl(240 35% 8%);
+  --color-accent-soft: rgb(124 138 224 / 0.14);
+  --color-accent-soft-border: rgb(124 138 224 / 0.35);
+
+  --color-success: hsl(150 55% 55%);
+  --color-success-fg: hsl(150 60% 8%);
+  --color-warning: hsl(40 92% 60%);
+  --color-warning-fg: hsl(40 90% 10%);
+  --color-danger: hsl(0 80% 65%);
+  --color-danger-fg: hsl(0 70% 10%);
 }
 
 html,
@@ -77,6 +135,7 @@ body {
   background-color: var(--color-app);
   color: var(--color-app-fg);
   font-family: var(--font-sans);
+  font-feature-settings: 'cv11', 'ss01', 'ss03';
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
