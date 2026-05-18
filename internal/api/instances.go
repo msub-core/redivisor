@@ -65,10 +65,10 @@ func (h *InstancesHandler) Routes() chi.Router {
 // --- DTOs ---
 
 type instanceDTO struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	Topology  string    `json:"topology"`
-	Address   string    `json:"address"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Topology string `json:"topology"`
+	Address  string `json:"address"`
 	// DB is only set for standalone topology; clients use it to pre-fill
 	// the edit form. Omitted (nil) for cluster/sentinel where the
 	// concept does not apply.
