@@ -46,7 +46,7 @@ export function StatGrid({ items, columns = 4, className }: StatGridProps) {
             i !== 0 && 'border-t border-[var(--color-border)] sm:border-t-0 sm:border-l',
           )}
         >
-          <div className="text-[10px] font-medium tracking-wider text-[var(--color-fg-faint)] uppercase">
+          <div className="text-[11px] font-medium tracking-wider text-[var(--color-fg-faint)] uppercase">
             {item.label}
           </div>
           <div

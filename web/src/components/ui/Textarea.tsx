@@ -24,7 +24,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         invalid
           ? 'border-[var(--color-danger)] focus:border-[var(--color-danger)]'
           : 'border-[var(--color-border-strong)] focus:border-[var(--color-accent)]',
-        mono && 'font-mono text-[13px]',
+        mono && 'font-mono text-[14px]',
         className,
       )}
       {...rest}

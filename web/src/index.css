@@ -131,6 +131,14 @@ body,
   height: 100%;
 }
 
+/* Bump the root font size one notch (16px → 17px). All Tailwind text-*
+ * and spacing utilities are rem-based, so this scales the whole
+ * application by ~+6% in one place. Pixel-specific overrides in
+ * primitives (text-[11px] etc.) are bumped individually. */
+html {
+  font-size: 17px;
+}
+
 body {
   background-color: var(--color-app);
   color: var(--color-app-fg);

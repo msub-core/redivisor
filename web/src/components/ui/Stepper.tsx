@@ -30,7 +30,7 @@ export function Stepper({ steps, current, className }: StepperProps) {
           <li key={i} className="flex items-center gap-2">
             <span
               className={cn(
-                'inline-flex h-5 w-5 items-center justify-center rounded-full border text-[10px] font-semibold',
+                'inline-flex h-5 w-5 items-center justify-center rounded-full border text-[11px] font-semibold',
                 active
                   ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-accent-fg)]'
                   : completed

@@ -21,7 +21,7 @@ export function Tag({ tone = 'neutral', className, ...rest }: TagProps) {
   return (
     <span
       className={cn(
-        'inline-block rounded border px-1.5 py-0.5 font-mono text-[11px] leading-none',
+        'inline-block rounded border px-1.5 py-0.5 font-mono text-[12px] leading-none',
         tones[tone],
         className,
       )}

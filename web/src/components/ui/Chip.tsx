@@ -32,7 +32,7 @@ export function Chip({ tone = 'neutral', dot, className, children, ...rest }: Ch
     <span
       className={cn(
         'inline-flex h-5 items-center gap-1 rounded-full border px-2 ' +
-          'text-[10px] font-medium tracking-wider uppercase',
+          'text-[11px] font-medium tracking-wider uppercase',
         tones[tone],
         className,
       )}

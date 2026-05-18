@@ -70,7 +70,7 @@ export function PageHeader({
             {title}
           </h1>
           {meta ? (
-            <div className="mt-1 font-mono text-[11px] text-[var(--color-fg-faint)]">{meta}</div>
+            <div className="mt-1 font-mono text-[12px] text-[var(--color-fg-faint)]">{meta}</div>
           ) : null}
           {description ? (
             <p className="mt-1.5 text-sm text-[var(--color-muted-fg)]">{description}</p>

@@ -26,7 +26,7 @@ export function ErrorState({ title, description, code, action, className }: Erro
         <p className="max-w-sm text-xs text-[var(--color-muted-fg)]">{description}</p>
       ) : null}
       {code ? (
-        <p className="font-mono text-[11px] text-[var(--color-fg-faint)]">[{code}]</p>
+        <p className="font-mono text-[12px] text-[var(--color-fg-faint)]">[{code}]</p>
       ) : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>

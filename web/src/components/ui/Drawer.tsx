@@ -87,7 +87,7 @@ export function Drawer({
               {title}
             </div>
             {meta ? (
-              <div className="mt-0.5 truncate font-mono text-[11px] text-[var(--color-fg-faint)]">
+              <div className="mt-0.5 truncate font-mono text-[12px] text-[var(--color-fg-faint)]">
                 {meta}
               </div>
             ) : null}
@@ -123,7 +123,7 @@ export function DrawerSection({
   return (
     <section className={cn('mb-5 last:mb-0', className)}>
       {title ? (
-        <h4 className="mb-2 text-[10px] font-medium tracking-wider text-[var(--color-fg-faint)] uppercase">
+        <h4 className="mb-2 text-[11px] font-medium tracking-wider text-[var(--color-fg-faint)] uppercase">
           {title}
         </h4>
       ) : null}

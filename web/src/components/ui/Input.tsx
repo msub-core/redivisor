@@ -30,7 +30,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       className={cn(
         base,
         variants[invalid ? 'danger' : variant],
-        mono && 'font-mono text-[13px]',
+        mono && 'font-mono text-[14px]',
         className,
       )}
       {...rest}
