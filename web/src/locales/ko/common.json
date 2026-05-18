@@ -12,8 +12,8 @@
     }
   },
   "home": {
-    "title": "시작하기",
-    "subtitle": "Redivisor 웹 대시보드가 서버에 연결되어 있습니다.",
+    "title": "대시보드",
+    "subtitle": "연결된 Redis 인스턴스의 운영 스냅샷입니다.",
     "version": {
       "loading": "버전 정보를 불러오는 중...",
       "error": "서버에 연결할 수 없습니다."
@@ -28,6 +28,46 @@
     "next": {
       "title": "다음 단계",
       "body": "왼쪽 메뉴에서 인스턴스를 등록하고 백업을 실행할 수 있습니다."
+    },
+    "kpi": {
+      "instances": "인스턴스",
+      "active_schedules": "활성 스케줄",
+      "total_backups": "백업 (최근)",
+      "last_backup": "마지막 백업",
+      "never": "—",
+      "just_now": "방금",
+      "minutes_ago": "{{n}}분 전",
+      "hours_ago": "{{n}}시간 전",
+      "days_ago": "{{n}}일 전"
+    },
+    "recent_backups": {
+      "title": "최근 백업",
+      "subtitle": "전체 인스턴스의 마지막 5건.",
+      "view_all": "전체 보기",
+      "columns": {
+        "started": "시작",
+        "instance": "인스턴스",
+        "size": "크기",
+        "duration": "소요",
+        "status": "상태"
+      },
+      "empty": {
+        "title": "아직 백업이 없습니다",
+        "description": "인스턴스 페이지에서 백업을 실행하거나, 다음 스케줄 실행을 기다려주세요."
+      },
+      "error": "백업 목록을 불러오지 못했습니다."
+    },
+    "schedules": {
+      "title": "활성 스케줄",
+      "subtitle": "인스턴스별 다음 자동 백업 시각.",
+      "next_run": "다음",
+      "empty": {
+        "title": "활성 스케줄이 없습니다",
+        "description": "인스턴스 상세 페이지에서 cron 표현식을 등록하면 자동 백업이 활성화됩니다."
+      }
+    },
+    "system": {
+      "title": "시스템"
     }
   },
   "language": {

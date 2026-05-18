@@ -12,8 +12,8 @@
     }
   },
   "home": {
-    "title": "Getting started",
-    "subtitle": "The Redivisor dashboard is connected to your server.",
+    "title": "Dashboard",
+    "subtitle": "Operational snapshot for the connected Redis instances.",
     "version": {
       "loading": "Loading version info...",
       "error": "Cannot reach the server."
@@ -28,6 +28,46 @@
     "next": {
       "title": "Next steps",
       "body": "Register a Redis instance from the left menu, then run a backup."
+    },
+    "kpi": {
+      "instances": "Instances",
+      "active_schedules": "Active schedules",
+      "total_backups": "Backups (recent)",
+      "last_backup": "Last backup",
+      "never": "—",
+      "just_now": "just now",
+      "minutes_ago": "{{n}} min ago",
+      "hours_ago": "{{n}} hr ago",
+      "days_ago": "{{n}} d ago"
+    },
+    "recent_backups": {
+      "title": "Recent backups",
+      "subtitle": "Last 5 runs across all instances.",
+      "view_all": "View all",
+      "columns": {
+        "started": "Started",
+        "instance": "Instance",
+        "size": "Size",
+        "duration": "Duration",
+        "status": "Status"
+      },
+      "empty": {
+        "title": "No backups yet",
+        "description": "Run a backup from an instance page, or wait for the next scheduled trigger."
+      },
+      "error": "Failed to load backups."
+    },
+    "schedules": {
+      "title": "Active schedules",
+      "subtitle": "Next automatic backup window per instance.",
+      "next_run": "next",
+      "empty": {
+        "title": "No active schedules",
+        "description": "Register a cron expression on an instance to enable scheduled backups."
+      }
+    },
+    "system": {
+      "title": "System"
     }
   },
   "language": {

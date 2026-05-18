@@ -12,8 +12,8 @@
     }
   },
   "home": {
-    "title": "开始使用",
-    "subtitle": "Redivisor 仪表板已连接到服务器。",
+    "title": "仪表盘",
+    "subtitle": "已连接 Redis 实例的运行快照。",
     "version": {
       "loading": "正在加载版本信息……",
       "error": "无法连接到服务器。"
@@ -28,6 +28,46 @@
     "next": {
       "title": "后续步骤",
       "body": "在左侧菜单中注册实例,然后执行备份。"
+    },
+    "kpi": {
+      "instances": "实例",
+      "active_schedules": "活动计划",
+      "total_backups": "备份 (近期)",
+      "last_backup": "上次备份",
+      "never": "—",
+      "just_now": "刚刚",
+      "minutes_ago": "{{n}} 分钟前",
+      "hours_ago": "{{n}} 小时前",
+      "days_ago": "{{n}} 天前"
+    },
+    "recent_backups": {
+      "title": "最近备份",
+      "subtitle": "所有实例的最近 5 次运行。",
+      "view_all": "查看全部",
+      "columns": {
+        "started": "开始",
+        "instance": "实例",
+        "size": "大小",
+        "duration": "耗时",
+        "status": "状态"
+      },
+      "empty": {
+        "title": "尚无备份",
+        "description": "在实例页面手动运行备份,或等待下一次定时触发。"
+      },
+      "error": "无法加载备份列表。"
+    },
+    "schedules": {
+      "title": "活动计划",
+      "subtitle": "每个实例的下一次自动备份窗口。",
+      "next_run": "下次",
+      "empty": {
+        "title": "没有活动计划",
+        "description": "在实例详情页注册 cron 表达式以启用定时备份。"
+      }
+    },
+    "system": {
+      "title": "系统"
     }
   },
   "language": {
