@@ -63,6 +63,8 @@ export interface Instance {
   name: string;
   topology: Topology;
   address: string;
+  /** Standalone only — undefined for sentinel/cluster. */
+  db?: number;
   tags: string[];
   created_at: string;
   updated_at: string;

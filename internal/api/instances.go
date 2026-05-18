@@ -56,6 +56,7 @@ func (h *InstancesHandler) Routes() chi.Router {
 	r.Get("/", h.list)
 	r.Post("/", h.create)
 	r.Get("/{id}", h.get)
+	r.Put("/{id}", h.update)
 	r.Delete("/{id}", h.delete)
 	r.Post("/{id}/ping", h.ping)
 	return r
@@ -68,13 +69,17 @@ type instanceDTO struct {
 	Name      string    `json:"name"`
 	Topology  string    `json:"topology"`
 	Address   string    `json:"address"`
+	// DB is only set for standalone topology; clients use it to pre-fill
+	// the edit form. Omitted (nil) for cluster/sentinel where the
+	// concept does not apply.
+	DB        *int      `json:"db,omitempty"`
 	Tags      []string  `json:"tags"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
 func toInstanceDTO(inst inventory.Instance) instanceDTO {
-	return instanceDTO{
+	dto := instanceDTO{
 		ID:        inst.ID,
 		Name:      inst.Name,
 		Topology:  string(inst.Topology),
@@ -83,6 +88,11 @@ func toInstanceDTO(inst inventory.Instance) instanceDTO {
 		CreatedAt: inst.CreatedAt.UTC(),
 		UpdatedAt: inst.UpdatedAt.UTC(),
 	}
+	if cfg, ok := inst.Config.(inventory.StandaloneConfig); ok {
+		db := cfg.DB
+		dto.DB = &db
+	}
+	return dto
 }
 
 type createInstanceRequest struct {
@@ -93,6 +103,28 @@ type createInstanceRequest struct {
 	Username string   `json:"username"`
 	Password string   `json:"password"`
 	Tags     []string `json:"tags"`
+}
+
+// updateInstanceRequest expresses a partial update. Every pointer field
+// uses `nil` to mean "leave unchanged" so PUT semantics are explicit
+// rather than guessing from zero values — e.g. an empty Tags slice
+// genuinely clears the tag list, while omitting Tags preserves it.
+//
+// Credentials follow the same rule: omit the object to keep the stored
+// secret, or send a non-nil object to replace it. The dashboard relies
+// on this so an operator can rename an instance without retyping the
+// Redis password.
+type updateInstanceRequest struct {
+	Name        *string            `json:"name,omitempty"`
+	Addr        *string            `json:"addr,omitempty"`
+	DB          *int               `json:"db,omitempty"`
+	Tags        *[]string          `json:"tags,omitempty"`
+	Credentials *updateCredentials `json:"credentials,omitempty"`
+}
+
+type updateCredentials struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
 }
 
 type pingResponse struct {
@@ -185,6 +217,105 @@ func (h *InstancesHandler) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, r, http.StatusOK, toInstanceDTO(*inst))
+}
+
+func (h *InstancesHandler) update(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+
+	var req updateInstanceRequest
+	if err := DecodeJSON(r, &req); err != nil {
+		writeDecodeError(w, r, err)
+		return
+	}
+
+	// Load the current row so we can fold per-topology config edits onto
+	// the existing struct and surface a 404 before doing any work.
+	current, _, err := h.repo.GetByID(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, inventory.ErrNotFound) {
+			WriteError(w, r, http.StatusNotFound, "not_found", "instance not found")
+			return
+		}
+		WriteError(w, r, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+
+	details := map[string]string{}
+	params := inventory.UpdateParams{}
+
+	if req.Name != nil {
+		trimmed := *req.Name
+		if trimmed == "" {
+			details["name"] = "must not be empty"
+		} else {
+			params.Name = &trimmed
+		}
+	}
+
+	// Only Standalone is supported in M1, so addr/db fold into a
+	// StandaloneConfig. When a different topology lands, branch here.
+	if req.Addr != nil || req.DB != nil {
+		base, ok := current.Config.(inventory.StandaloneConfig)
+		if !ok {
+			WriteError(w, r, http.StatusBadRequest, "unsupported_topology",
+				"only standalone instances can be edited in this release")
+			return
+		}
+		if req.Addr != nil {
+			if *req.Addr == "" {
+				details["addr"] = "must not be empty"
+			} else {
+				base.Addr = *req.Addr
+			}
+		}
+		if req.DB != nil {
+			if *req.DB < 0 {
+				details["db"] = "must be >= 0"
+			} else {
+				base.DB = *req.DB
+			}
+		}
+		cfg := base
+		params.Config = cfg
+	}
+
+	if req.Tags != nil {
+		tags := append([]string(nil), (*req.Tags)...)
+		params.Tags = &tags
+	}
+
+	if req.Credentials != nil {
+		creds := inventory.Credentials{
+			Username: req.Credentials.Username,
+			Password: req.Credentials.Password,
+		}
+		params.NewCreds = &creds
+	}
+
+	if len(details) > 0 {
+		WriteValidationError(w, r, "invalid instance", details)
+		return
+	}
+
+	if err := h.repo.Update(r.Context(), id, params); err != nil {
+		if errors.Is(err, inventory.ErrNotFound) {
+			WriteError(w, r, http.StatusNotFound, "not_found", "instance not found")
+			return
+		}
+		if errors.Is(err, inventory.ErrAlreadyExists) {
+			WriteError(w, r, http.StatusConflict, "already_exists", err.Error())
+			return
+		}
+		WriteError(w, r, http.StatusBadRequest, "update_failed", err.Error())
+		return
+	}
+
+	updated, _, err := h.repo.GetByID(r.Context(), id)
+	if err != nil {
+		WriteError(w, r, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+	WriteJSON(w, r, http.StatusOK, toInstanceDTO(*updated))
 }
 
 func (h *InstancesHandler) delete(w http.ResponseWriter, r *http.Request) {

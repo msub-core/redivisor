@@ -251,6 +251,133 @@ func (r *Repository) List(ctx context.Context) ([]Instance, error) {
 	return out, rows.Err()
 }
 
+// UpdateParams describes the fields that an Update call may change. Any
+// nil pointer means "leave this field as-is" — so callers can do a
+// partial update without first loading the row. Tags are passed as a
+// non-nil slice (use an empty slice to clear all tags).
+type UpdateParams struct {
+	Name     *string
+	Config   ConnectConfig
+	Tags     *[]string
+	NewCreds *Credentials
+}
+
+// Update mutates an existing, non-deleted instance. Credentials are only
+// touched when NewCreds is non-nil; passing nil leaves the encrypted
+// blob in place so the UI can offer "blank password = unchanged".
+//
+// Returns ErrNotFound if the instance does not exist (or is
+// soft-deleted) and ErrAlreadyExists if a rename collides with another
+// active instance.
+func (r *Repository) Update(ctx context.Context, id string, params UpdateParams) error {
+	if id == "" {
+		return errors.New("inventory: id is required")
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("inventory: begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Load the current row inside the transaction so concurrent writers
+	// can't race past us. We only need the fields we may overwrite.
+	var (
+		currentName     string
+		currentTopology string
+		currentConfig   string
+		currentTags     sql.NullString
+	)
+	err = tx.QueryRowContext(ctx,
+		`SELECT name, topology, config_json, tags
+		 FROM instances
+		 WHERE id = ? AND deleted_at IS NULL`,
+		id,
+	).Scan(&currentName, &currentTopology, &currentConfig, &currentTags)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return fmt.Errorf("inventory: load instance: %w", err)
+	}
+
+	name := currentName
+	if params.Name != nil {
+		name = *params.Name
+	}
+	topology := Topology(currentTopology)
+	cfg, err := UnmarshalConfig(topology, []byte(currentConfig))
+	if err != nil {
+		return err
+	}
+	if params.Config != nil {
+		if params.Config.topology() != topology {
+			return fmt.Errorf("inventory: config topology %q does not match instance topology %q",
+				params.Config.topology(), topology)
+		}
+		cfg = params.Config
+	}
+	tags := splitTags(currentTags.String)
+	if params.Tags != nil {
+		tags = *params.Tags
+	}
+
+	merged := Instance{
+		ID:       id,
+		Name:     name,
+		Topology: topology,
+		Config:   cfg,
+		Tags:     tags,
+	}
+	if err := merged.Validate(); err != nil {
+		return err
+	}
+
+	cfgJSON, err := MarshalConfig(cfg)
+	if err != nil {
+		return fmt.Errorf("inventory: marshal config: %w", err)
+	}
+
+	now := r.now().UTC().Format(time.RFC3339Nano)
+	_, err = tx.ExecContext(ctx,
+		`UPDATE instances
+		 SET name = ?, config_json = ?, tags = ?, updated_at = ?
+		 WHERE id = ? AND deleted_at IS NULL`,
+		name, string(cfgJSON), joinTags(tags), now, id,
+	)
+	if err != nil {
+		if isUniqueViolation(err) {
+			return fmt.Errorf("%w: %s", ErrAlreadyExists, name)
+		}
+		return fmt.Errorf("inventory: update instance: %w", err)
+	}
+
+	if params.NewCreds != nil {
+		credsJSON, err := json.Marshal(*params.NewCreds)
+		if err != nil {
+			return fmt.Errorf("inventory: marshal credentials: %w", err)
+		}
+		sealed, err := r.cipher.Seal(credsJSON, credentialsAAD(id))
+		if err != nil {
+			return fmt.Errorf("inventory: seal credentials: %w", err)
+		}
+		_, err = tx.ExecContext(ctx,
+			`UPDATE instance_credentials
+			 SET encrypted_blob = ?, key_id = ?, rotated_at = ?
+			 WHERE instance_id = ?`,
+			sealed, r.cipher.KeyID(), now, id,
+		)
+		if err != nil {
+			return fmt.Errorf("inventory: update credentials: %w", err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("inventory: commit: %w", err)
+	}
+	return nil
+}
+
 // SoftDelete marks an instance as deleted without removing the row. The
 // underlying credentials remain encrypted at rest until the row is
 // hard-deleted by a future GC.

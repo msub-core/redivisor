@@ -134,6 +134,9 @@
           "generic": "Connection check failed."
         }
       },
+      "edit": {
+        "action": "Edit"
+      },
       "delete": {
         "action": "Delete",
         "confirm_title": "Delete this instance?",
@@ -170,6 +173,23 @@
         "already_exists": "An instance with that name already exists.",
         "validation_failed": "Please review the form fields.",
         "create_failed": "Could not register the instance.",
+        "generic": "The request failed."
+      }
+    },
+    "edit": {
+      "title": "Edit instance",
+      "subtitle": "Update connection details. Leave the password blank to keep the current secret.",
+      "fields": {
+        "username_hint": "Redis ACL user — only sent when you set a new password",
+        "password_hint": "Type a new password to replace the stored one. Leave blank to keep it.",
+        "password_placeholder": "Leave blank to keep current"
+      },
+      "submit": "Save changes",
+      "submitting": "Saving…",
+      "errors": {
+        "already_exists": "An instance with that name already exists.",
+        "validation_failed": "Please review the form fields.",
+        "update_failed": "Could not update the instance.",
         "generic": "The request failed."
       }
     }

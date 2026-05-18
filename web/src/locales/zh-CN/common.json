@@ -134,6 +134,9 @@
           "generic": "连接检查失败。"
         }
       },
+      "edit": {
+        "action": "编辑"
+      },
       "delete": {
         "action": "删除",
         "confirm_title": "确定要删除此实例吗?",
@@ -170,6 +173,23 @@
         "already_exists": "已存在同名实例。",
         "validation_failed": "请检查表单内容。",
         "create_failed": "无法注册实例。",
+        "generic": "请求失败。"
+      }
+    },
+    "edit": {
+      "title": "编辑实例",
+      "subtitle": "更新连接信息。留空密码可保留当前的密码。",
+      "fields": {
+        "username_hint": "Redis ACL 用户 —— 仅在输入新密码时一起发送。",
+        "password_hint": "输入新密码以替换;留空则保留当前密码。",
+        "password_placeholder": "留空以保留当前密码"
+      },
+      "submit": "保存",
+      "submitting": "正在保存……",
+      "errors": {
+        "already_exists": "已存在同名实例。",
+        "validation_failed": "请检查表单内容。",
+        "update_failed": "无法更新实例。",
         "generic": "请求失败。"
       }
     }

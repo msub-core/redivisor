@@ -323,3 +323,129 @@ func TestCustomIDGeneratorAndClock(t *testing.T) {
 		t.Errorf("CreatedAt = %v, want %v", got.CreatedAt, fixedNow)
 	}
 }
+
+func TestUpdatePartialFieldsAndPreservesCredentials(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo, _ := newTestRepo(t)
+
+	id, err := repo.Create(ctx, Instance{
+		Name:     "original",
+		Topology: TopologyStandalone,
+		Config:   StandaloneConfig{Addr: "127.0.0.1:6379", DB: 0},
+		Tags:     []string{"prod"},
+	}, Credentials{Username: "alice", Password: "hunter2"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	newName := "renamed"
+	newCfg := StandaloneConfig{Addr: "10.0.0.5:6390", DB: 2}
+	newTags := []string{"staging", "cache"}
+	if err := repo.Update(ctx, id, UpdateParams{
+		Name:   &newName,
+		Config: newCfg,
+		Tags:   &newTags,
+	}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	got, creds, err := repo.GetByID(ctx, id)
+	if err != nil {
+		t.Fatalf("GetByID: %v", err)
+	}
+	if got.Name != "renamed" {
+		t.Errorf("Name = %q", got.Name)
+	}
+	cfg := got.Config.(StandaloneConfig)
+	if cfg.Addr != "10.0.0.5:6390" || cfg.DB != 2 {
+		t.Errorf("Config = %+v", cfg)
+	}
+	if len(got.Tags) != 2 || got.Tags[0] != "staging" || got.Tags[1] != "cache" {
+		t.Errorf("Tags = %v", got.Tags)
+	}
+	if creds.Username != "alice" || creds.Password != "hunter2" {
+		t.Errorf("credentials should be preserved when NewCreds is nil: %+v", creds)
+	}
+}
+
+func TestUpdateRotatesCredentials(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo, _ := newTestRepo(t)
+
+	id, _ := repo.Create(ctx, Instance{
+		Name:     "rotate-me",
+		Topology: TopologyStandalone,
+		Config:   StandaloneConfig{Addr: "127.0.0.1:6379"},
+	}, Credentials{Password: "old"})
+
+	rotated := Credentials{Username: "ops", Password: "fresh"}
+	if err := repo.Update(ctx, id, UpdateParams{NewCreds: &rotated}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	_, creds, err := repo.GetByID(ctx, id)
+	if err != nil {
+		t.Fatalf("GetByID: %v", err)
+	}
+	if creds.Username != "ops" || creds.Password != "fresh" {
+		t.Errorf("credentials not rotated: %+v", creds)
+	}
+}
+
+func TestUpdateClearsTagsWithEmptySlice(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo, _ := newTestRepo(t)
+
+	id, _ := repo.Create(ctx, Instance{
+		Name:     "tagged",
+		Topology: TopologyStandalone,
+		Config:   StandaloneConfig{Addr: "127.0.0.1:6379"},
+		Tags:     []string{"prod", "cache"},
+	}, Credentials{})
+
+	empty := []string{}
+	if err := repo.Update(ctx, id, UpdateParams{Tags: &empty}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	got, _, _ := repo.GetByID(ctx, id)
+	if got.Tags == nil || len(got.Tags) != 0 {
+		t.Errorf("Tags = %v, want empty slice", got.Tags)
+	}
+}
+
+func TestUpdateRejectsDuplicateName(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo, _ := newTestRepo(t)
+
+	_, _ = repo.Create(ctx, Instance{
+		Name:     "alpha",
+		Topology: TopologyStandalone,
+		Config:   StandaloneConfig{Addr: "127.0.0.1:6379"},
+	}, Credentials{})
+	beta, _ := repo.Create(ctx, Instance{
+		Name:     "beta",
+		Topology: TopologyStandalone,
+		Config:   StandaloneConfig{Addr: "127.0.0.1:6380"},
+	}, Credentials{})
+
+	clash := "alpha"
+	err := repo.Update(ctx, beta, UpdateParams{Name: &clash})
+	if !errors.Is(err, ErrAlreadyExists) {
+		t.Fatalf("expected ErrAlreadyExists, got %v", err)
+	}
+}
+
+func TestUpdateNotFound(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo, _ := newTestRepo(t)
+
+	name := "doesnt-matter"
+	err := repo.Update(ctx, "01HZZZZNOSUCHINSTANCE00000", UpdateParams{Name: &name})
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected ErrNotFound, got %v", err)
+	}
+}

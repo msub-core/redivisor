@@ -6,6 +6,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 
 import { CommandStatsCard } from '@/components/features/CommandStatsCard';
 import { DeleteInstanceDialog } from '@/components/features/DeleteInstanceDialog';
+import { EditInstanceDialog } from '@/components/features/EditInstanceDialog';
 import { KeyBrowser } from '@/components/features/KeyBrowser';
 import { SlowLogCard } from '@/components/features/SlowLogCard';
 import { api, ApiError, type BackupRunResult, type Instance, type PingResult, qk } from '@/lib/api';
@@ -18,6 +19,7 @@ export function InstanceDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
 
   const [showDelete, setShowDelete] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
 
   const detail = useQuery<Instance, ApiError>({
     queryKey: qk.instances.detail(id),
@@ -90,13 +92,22 @@ export function InstanceDetailPage() {
             <h1 className="text-2xl font-semibold tracking-tight">{inst.name}</h1>
             <p className="mt-1 font-mono text-xs text-[var(--color-muted-fg)]">{inst.id}</p>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowDelete(true)}
-            className="rounded-md border border-[var(--color-danger)]/40 bg-transparent px-3 py-1.5 text-sm text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10"
-          >
-            {t('instances.detail.delete.action')}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowEdit(true)}
+              className="rounded-md border border-[var(--color-border)] bg-transparent px-3 py-1.5 text-sm text-[var(--color-app-fg)] hover:bg-[var(--color-muted)]"
+            >
+              {t('instances.detail.edit.action')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDelete(true)}
+              className="rounded-md border border-[var(--color-danger)]/40 bg-transparent px-3 py-1.5 text-sm text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10"
+            >
+              {t('instances.detail.delete.action')}
+            </button>
+          </div>
         </header>
       </div>
 
@@ -189,6 +200,13 @@ export function InstanceDetailPage() {
       <CommandStatsCard instanceID={inst.id} />
 
       <SlowLogCard instanceID={inst.id} />
+
+      <EditInstanceDialog
+        open={showEdit}
+        onClose={() => setShowEdit(false)}
+        onUpdated={() => setShowEdit(false)}
+        instance={inst}
+      />
 
       <DeleteInstanceDialog
         open={showDelete}

@@ -134,6 +134,9 @@
           "generic": "연결 점검에 실패했습니다."
         }
       },
+      "edit": {
+        "action": "수정"
+      },
       "delete": {
         "action": "삭제",
         "confirm_title": "이 인스턴스를 삭제할까요?",
@@ -170,6 +173,23 @@
         "already_exists": "같은 이름의 인스턴스가 이미 등록되어 있습니다.",
         "validation_failed": "입력 값을 다시 확인해주세요.",
         "create_failed": "인스턴스를 등록할 수 없습니다.",
+        "generic": "요청을 처리할 수 없습니다."
+      }
+    },
+    "edit": {
+      "title": "인스턴스 수정",
+      "subtitle": "접속 정보를 수정합니다. 비밀번호를 비워두면 기존 값이 유지됩니다.",
+      "fields": {
+        "username_hint": "Redis ACL 사용자 — 새 비밀번호를 입력한 경우에만 함께 전송됩니다.",
+        "password_hint": "새 비밀번호를 입력하면 교체됩니다. 비워두면 기존 값이 유지됩니다.",
+        "password_placeholder": "비워두면 기존 값 유지"
+      },
+      "submit": "저장",
+      "submitting": "저장 중...",
+      "errors": {
+        "already_exists": "같은 이름의 인스턴스가 이미 등록되어 있습니다.",
+        "validation_failed": "입력 값을 다시 확인해주세요.",
+        "update_failed": "인스턴스를 수정할 수 없습니다.",
         "generic": "요청을 처리할 수 없습니다."
       }
     }

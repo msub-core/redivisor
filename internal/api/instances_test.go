@@ -55,6 +55,12 @@ func (f *fakeRedis) KeyTTL(context.Context, string) (time.Duration, error) {
 func (f *fakeRedis) PreviewKey(context.Context, string, string, int) (redisx.KeyPreview, error) {
 	return redisx.KeyPreview{}, errors.New("PreviewKey not used by these tests")
 }
+func (f *fakeRedis) CommandStats(context.Context) ([]redisx.CommandStat, error) {
+	return nil, errors.New("CommandStats not used by these tests")
+}
+func (f *fakeRedis) SlowLog(context.Context, int64) ([]redisx.SlowLogEntry, error) {
+	return nil, errors.New("SlowLog not used by these tests")
+}
 func (f *fakeRedis) Close() error { return nil }
 
 // Compile-time assertion that the fake satisfies the interface.
@@ -277,6 +283,116 @@ func TestInstancesPing(t *testing.T) {
 		r.ServeHTTP(rec, loopbackRequest(http.MethodPost, "/api/v1/instances/"+id+"/ping", nil))
 		if rec.Code != http.StatusBadGateway {
 			t.Fatalf("status = %d, want 502", rec.Code)
+		}
+	})
+}
+
+func TestInstancesUpdate(t *testing.T) {
+	t.Parallel()
+
+	t.Run("rename and edit fields", func(t *testing.T) {
+		repo := newTestInventory(t)
+		r := instancesRouter(t, repo, &fakeRedis{})
+		id, err := repo.Create(context.Background(), inventory.Instance{
+			Name:     "before",
+			Topology: inventory.TopologyStandalone,
+			Config:   inventory.StandaloneConfig{Addr: "127.0.0.1:6379"},
+			Tags:     []string{"prod"},
+		}, inventory.Credentials{Password: "kept"})
+		if err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+
+		payload := `{"name":"after","addr":"10.0.0.9:6390","db":3,"tags":["staging"]}`
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, loopbackRequest(http.MethodPut, "/api/v1/instances/"+id, bytes.NewBufferString(payload)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, body=%s", rec.Code, rec.Body)
+		}
+		var resp struct {
+			Data instanceDTO `json:"data"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if resp.Data.Name != "after" || resp.Data.Address != "10.0.0.9:6390" {
+			t.Errorf("unexpected dto: %+v", resp.Data)
+		}
+
+		// Credentials must survive the rename so operators don't have to
+		// retype passwords just to fix a typo.
+		_, creds, err := repo.GetByID(context.Background(), id)
+		if err != nil {
+			t.Fatalf("GetByID: %v", err)
+		}
+		if creds.Password != "kept" {
+			t.Errorf("password should be preserved, got %q", creds.Password)
+		}
+	})
+
+	t.Run("credentials block replaces secret", func(t *testing.T) {
+		repo := newTestInventory(t)
+		r := instancesRouter(t, repo, &fakeRedis{})
+		id, _ := repo.Create(context.Background(), inventory.Instance{
+			Name:     "rot",
+			Topology: inventory.TopologyStandalone,
+			Config:   inventory.StandaloneConfig{Addr: "127.0.0.1:6379"},
+		}, inventory.Credentials{Password: "old"})
+
+		payload := `{"credentials":{"username":"ops","password":"new"}}`
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, loopbackRequest(http.MethodPut, "/api/v1/instances/"+id, bytes.NewBufferString(payload)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, body=%s", rec.Code, rec.Body)
+		}
+		_, creds, _ := repo.GetByID(context.Background(), id)
+		if creds.Username != "ops" || creds.Password != "new" {
+			t.Errorf("credentials not rotated: %+v", creds)
+		}
+	})
+
+	t.Run("not found returns 404", func(t *testing.T) {
+		repo := newTestInventory(t)
+		r := instancesRouter(t, repo, &fakeRedis{})
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, loopbackRequest(http.MethodPut, "/api/v1/instances/01HZZZNOPE0000000000000000",
+			bytes.NewBufferString(`{"name":"x"}`)))
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("status = %d, want 404", rec.Code)
+		}
+	})
+
+	t.Run("duplicate name returns 409", func(t *testing.T) {
+		repo := newTestInventory(t)
+		r := instancesRouter(t, repo, &fakeRedis{})
+		_, _ = repo.Create(context.Background(), inventory.Instance{
+			Name:     "alpha",
+			Topology: inventory.TopologyStandalone,
+			Config:   inventory.StandaloneConfig{Addr: "127.0.0.1:6379"},
+		}, inventory.Credentials{})
+		beta, _ := repo.Create(context.Background(), inventory.Instance{
+			Name:     "beta",
+			Topology: inventory.TopologyStandalone,
+			Config:   inventory.StandaloneConfig{Addr: "127.0.0.1:6380"},
+		}, inventory.Credentials{})
+
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, loopbackRequest(http.MethodPut, "/api/v1/instances/"+beta,
+			bytes.NewBufferString(`{"name":"alpha"}`)))
+		if rec.Code != http.StatusConflict {
+			t.Fatalf("status = %d, want 409", rec.Code)
+		}
+	})
+
+	t.Run("empty name rejected", func(t *testing.T) {
+		repo := newTestInventory(t)
+		r := instancesRouter(t, repo, &fakeRedis{})
+		id := mustCreate(t, repo)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, loopbackRequest(http.MethodPut, "/api/v1/instances/"+id,
+			bytes.NewBufferString(`{"name":""}`)))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", rec.Code)
 		}
 	})
 }
