@@ -194,6 +194,39 @@
       }
     }
   },
+  "schedule": {
+    "title": "백업 스케줄",
+    "subtitle": "cron 표현식으로 RDB 백업을 자동 실행합니다. 인스턴스당 하나의 스케줄.",
+    "next": "다음 실행",
+    "presets": {
+      "hourly": "매시간",
+      "every_6h": "6시간마다",
+      "daily_2am": "매일 02:00",
+      "weekly_sun": "매주 일요일 03:00"
+    },
+    "fields": {
+      "cron_expr": "cron 표현식",
+      "cron_expr_hint": "표준 5필드 cron: 분 시 일 월 요일. 서버 로컬 타임존을 기준으로 평가됩니다.",
+      "enabled": "활성화"
+    },
+    "actions": {
+      "create": "스케줄 저장",
+      "update": "스케줄 수정",
+      "saving": "저장 중...",
+      "remove": "삭제",
+      "removing": "삭제 중..."
+    },
+    "last_run": {
+      "title": "최근 실행",
+      "when": "시각",
+      "status": "결과",
+      "error": "오류"
+    },
+    "errors": {
+      "invalid_cron": "올바른 5필드 cron 표현식이 아닙니다.",
+      "generic": "스케줄을 저장할 수 없습니다."
+    }
+  },
   "stats": {
     "commandstats": {
       "title": "명령어 통계",

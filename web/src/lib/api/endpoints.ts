@@ -11,9 +11,11 @@ import type {
   KeyList,
   LoginRequest,
   PingResult,
+  Schedule,
   SetupStatus,
   SlowLogEntry,
   UpdateInstanceRequest,
+  UpsertScheduleRequest,
   VersionInfo,
 } from './types';
 
@@ -86,6 +88,20 @@ export const api = {
         `/api/v1/instances/${encodeURIComponent(instanceID)}/keys/lookup?${qs.toString()}`,
       );
     },
+  },
+
+  schedules: {
+    get: (instanceID: string) =>
+      apiFetch<Schedule>(`/api/v1/instances/${encodeURIComponent(instanceID)}/schedule`),
+    upsert: (instanceID: string, body: UpsertScheduleRequest) =>
+      apiFetch<Schedule>(`/api/v1/instances/${encodeURIComponent(instanceID)}/schedule`, {
+        method: 'PUT',
+        body,
+      }),
+    remove: (instanceID: string) =>
+      apiFetch<void>(`/api/v1/instances/${encodeURIComponent(instanceID)}/schedule`, {
+        method: 'DELETE',
+      }),
   },
 
   backups: {

@@ -194,6 +194,39 @@
       }
     }
   },
+  "schedule": {
+    "title": "备份计划",
+    "subtitle": "按 cron 表达式自动执行 RDB 备份。每个实例一个计划。",
+    "next": "下次执行",
+    "presets": {
+      "hourly": "每小时",
+      "every_6h": "每 6 小时",
+      "daily_2am": "每天 02:00",
+      "weekly_sun": "每周日 03:00"
+    },
+    "fields": {
+      "cron_expr": "cron 表达式",
+      "cron_expr_hint": "标准 5 字段 cron：分 时 日 月 星期。按服务器本地时区执行。",
+      "enabled": "启用"
+    },
+    "actions": {
+      "create": "保存计划",
+      "update": "更新计划",
+      "saving": "保存中……",
+      "remove": "删除",
+      "removing": "删除中……"
+    },
+    "last_run": {
+      "title": "最近一次执行",
+      "when": "时间",
+      "status": "结果",
+      "error": "错误"
+    },
+    "errors": {
+      "invalid_cron": "不是有效的 5 字段 cron 表达式。",
+      "generic": "保存计划失败。"
+    }
+  },
   "stats": {
     "commandstats": {
       "title": "命令统计",

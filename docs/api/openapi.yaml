@@ -493,6 +493,82 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
 
+  /api/v1/instances/{id}/schedule:
+    parameters:
+      - $ref: "#/components/parameters/InstanceID"
+    get:
+      tags: [Backups]
+      summary: Fetch the backup schedule for an instance.
+      operationId: getSchedule
+      responses:
+        "200":
+          description: Current schedule.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Either the instance OR its schedule was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      tags: [Backups]
+      summary: Create or replace the backup schedule for an instance.
+      description: |
+        UPSERT semantics — one schedule per instance. The expression
+        is a standard 5-field cron (minute hour day-of-month month
+        day-of-week); robfig/cron's Standard parser is the authority
+        and the server validates before persisting. On success the
+        running scheduler is reloaded so the change takes effect
+        without a process restart.
+      operationId: putSchedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertScheduleRequest"
+      responses:
+        "200":
+          description: Schedule created or updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "415":
+          $ref: "#/components/responses/UnsupportedMedia"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Backups]
+      summary: Remove the backup schedule for an instance.
+      operationId: deleteSchedule
+      responses:
+        "204":
+          description: Schedule removed; running scheduler reloaded.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Either the instance OR its schedule was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /api/v1/instances/{id}/commandstats:
     get:
       tags: [Instances]
@@ -1163,6 +1239,74 @@ components:
           $ref: "#/components/schemas/KeyDetail"
         meta:
           $ref: "#/components/schemas/EnvelopeMeta"
+
+    Schedule:
+      type: object
+      required:
+        - id
+        - instance_id
+        - cron_expr
+        - enabled
+        - triggered_by
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+        instance_id:
+          type: string
+          format: uuid
+        cron_expr:
+          type: string
+          description: 5-field cron expression (minute hour dom month dow).
+        enabled:
+          type: boolean
+        triggered_by:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        last_run_at:
+          type: string
+          format: date-time
+        last_run_status:
+          type: string
+          enum: [succeeded, failed]
+        last_run_error:
+          type: string
+        next_run_at:
+          type: string
+          format: date-time
+          description: |
+            Best-effort next-fire timestamp from the running cron.
+            Omitted when the schedule is disabled or the scheduler
+            hasn't loaded it yet.
+
+    ScheduleEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/Schedule"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    UpsertScheduleRequest:
+      type: object
+      required: [cron_expr]
+      properties:
+        cron_expr:
+          type: string
+          description: 5-field cron expression.
+        enabled:
+          type: boolean
+          default: true
+        triggered_by:
+          type: string
+          default: scheduler
 
     CommandStat:
       type: object

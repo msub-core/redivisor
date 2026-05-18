@@ -48,4 +48,8 @@ export const qk = {
     slowLog: (instanceID: string, count: number) =>
       ['stats', instanceID, 'slowlog', count] as const,
   },
+
+  schedules: {
+    detail: (instanceID: string) => ['schedules', instanceID] as const,
+  },
 } as const;

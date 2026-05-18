@@ -171,6 +171,29 @@ export interface KeyDetail {
   truncated: boolean;
 }
 
+// --- Backup schedules ------------------------------------------------
+
+export interface Schedule {
+  id: string;
+  instance_id: string;
+  cron_expr: string;
+  enabled: boolean;
+  triggered_by: string;
+  created_at: string;
+  updated_at: string;
+  last_run_at?: string;
+  last_run_status?: 'succeeded' | 'failed';
+  last_run_error?: string;
+  /** Best-effort next-fire timestamp from the running cron. */
+  next_run_at?: string;
+}
+
+export interface UpsertScheduleRequest {
+  cron_expr: string;
+  enabled?: boolean;
+  triggered_by?: string;
+}
+
 // --- Stats (INFO commandstats + SLOWLOG) -----------------------------
 
 export interface CommandStat {

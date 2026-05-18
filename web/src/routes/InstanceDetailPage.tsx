@@ -8,6 +8,7 @@ import { CommandStatsCard } from '@/components/features/CommandStatsCard';
 import { DeleteInstanceDialog } from '@/components/features/DeleteInstanceDialog';
 import { EditInstanceDialog } from '@/components/features/EditInstanceDialog';
 import { KeyBrowser } from '@/components/features/KeyBrowser';
+import { ScheduleCard } from '@/components/features/ScheduleCard';
 import { SlowLogCard } from '@/components/features/SlowLogCard';
 import { api, ApiError, type BackupRunResult, type Instance, type PingResult, qk } from '@/lib/api';
 import { formatBytes } from '@/lib/format';
@@ -194,6 +195,8 @@ export function InstanceDetailPage() {
 
         <BackupRunResultBlock state={backup} />
       </section>
+
+      <ScheduleCard instanceID={inst.id} />
 
       <KeyBrowser instanceID={inst.id} />
 

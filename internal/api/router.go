@@ -20,6 +20,7 @@ type RouterConfig struct {
 	Backups   *BackupsHandler
 	Keys      *KeysHandler
 	Stats     *StatsHandler
+	Schedules *SchedulesHandler
 	// WebUI, if set, serves the embedded dashboard for every path not
 	// claimed by the API. Leave nil in API-only deployments.
 	WebUI http.Handler
@@ -86,6 +87,12 @@ func NewRouter(cfg RouterConfig) *chi.Mux {
 				// instance — they are observability reads, not their
 				// own resource.
 				cfg.Stats.Mount(r)
+			}
+			if cfg.Schedules != nil {
+				// /instances/{id}/schedule — UPSERT semantics, one
+				// schedule per instance, gets reloaded into the live
+				// cron after every write.
+				cfg.Schedules.Mount(r)
 			}
 		})
 

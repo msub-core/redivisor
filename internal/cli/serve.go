@@ -15,6 +15,7 @@ import (
 	"github.com/lee101570/redivisor/internal/api"
 	"github.com/lee101570/redivisor/internal/backup"
 	"github.com/lee101570/redivisor/internal/obs"
+	"github.com/lee101570/redivisor/internal/scheduler"
 	"github.com/lee101570/redivisor/internal/server"
 	"github.com/lee101570/redivisor/internal/setup"
 	"github.com/lee101570/redivisor/internal/storage"
@@ -201,6 +202,29 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 				"or open the wizard from localhost to skip it")
 	}
 
+	// Scheduler: persisted cron schedules per instance, replayed on
+	// startup and reloaded on every API write. The runner adapter
+	// just translates the scheduler's tiny RunOptions into the
+	// backup engine's full RunOptions.
+	scheduleRepo := scheduler.NewRepository(store.DB())
+	scheduleRunner := schedulerRunner{engine: backupEngine}
+	sched := scheduler.New(scheduler.Config{
+		Repo:   scheduleRepo,
+		Runner: scheduleRunner,
+		Logger: logger,
+	})
+	startSchedCtx, startSchedCancel := context.WithTimeout(ctx, 5*time.Second)
+	if err := sched.Start(startSchedCtx); err != nil {
+		startSchedCancel()
+		return fmt.Errorf("serve: scheduler: %w", err)
+	}
+	startSchedCancel()
+	defer func() {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), o.shutdownTimeout)
+		sched.Stop(stopCtx)
+		stopCancel()
+	}()
+
 	// Build the HTTP layer.
 	health := api.NewHealthHandler()
 	health.AddChecker("metadata", store)
@@ -231,6 +255,7 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 		Backups:   api.NewBackupsHandler(backupRuns, backupEngine),
 		Keys:      api.NewKeysHandler(repo, nil),
 		Stats:     api.NewStatsHandler(repo, nil),
+		Schedules: api.NewSchedulesHandler(repo, scheduleRepo, sched),
 		WebUI:     webui.Handler(),
 	})
 
@@ -289,6 +314,16 @@ func ensureWritableDir(flagName, dir string) error {
 	_ = probe.Close()
 	_ = os.Remove(probeName)
 	return nil
+}
+
+// schedulerRunner adapts backup.Engine to scheduler.Runner. The
+// scheduler package defines its own RunOptions / Runner so it doesn't
+// have to import backup; this glue translates between the two.
+type schedulerRunner struct{ engine *backup.Engine }
+
+func (s schedulerRunner) Run(ctx context.Context, instanceID string, opts scheduler.RunOptions) (string, error) {
+	res, err := s.engine.Run(ctx, instanceID, backup.RunOptions{TriggeredBy: opts.TriggeredBy})
+	return res.RunID, err
 }
 
 // pathPinger turns a directory path into something the readiness

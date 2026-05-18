@@ -194,6 +194,39 @@
       }
     }
   },
+  "schedule": {
+    "title": "Backup schedule",
+    "subtitle": "Run an RDB backup on a cron expression. One schedule per instance.",
+    "next": "Next",
+    "presets": {
+      "hourly": "Every hour",
+      "every_6h": "Every 6 hours",
+      "daily_2am": "Daily at 02:00",
+      "weekly_sun": "Weekly (Sun 03:00)"
+    },
+    "fields": {
+      "cron_expr": "Cron expression",
+      "cron_expr_hint": "Standard 5-field cron: minute hour day-of-month month day-of-week. Uses the server's local time.",
+      "enabled": "Enabled"
+    },
+    "actions": {
+      "create": "Save schedule",
+      "update": "Update schedule",
+      "saving": "Saving…",
+      "remove": "Remove",
+      "removing": "Removing…"
+    },
+    "last_run": {
+      "title": "Last run",
+      "when": "When",
+      "status": "Status",
+      "error": "Error"
+    },
+    "errors": {
+      "invalid_cron": "That isn't a valid 5-field cron expression.",
+      "generic": "Could not save the schedule."
+    }
+  },
   "stats": {
     "commandstats": {
       "title": "Command stats",
