@@ -151,3 +151,20 @@ body {
 ::selection {
   background-color: color-mix(in oklab, var(--color-accent) 35%, transparent);
 }
+
+/* Make every interactive native element read as clickable on hover.
+ * Tailwind preflight resets button cursor to default; we put that back
+ * globally so a one-off raw <button> never feels broken. Disabled and
+ * aria-disabled controls still get the not-allowed cursor. */
+button:not(:disabled):not([aria-disabled='true']),
+select:not(:disabled),
+[role='button']:not([aria-disabled='true']),
+summary {
+  cursor: pointer;
+}
+
+button:disabled,
+button[aria-disabled='true'],
+select:disabled {
+  cursor: not-allowed;
+}
