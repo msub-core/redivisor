@@ -194,6 +194,46 @@
       }
     }
   },
+  "retention": {
+    "title": "Retention policy",
+    "subtitle": "Rotate backups GFS-style: keep the most recent N daily, weekly, and monthly snapshots; drop the rest after every successful backup.",
+    "fields": {
+      "keep_daily": "Daily",
+      "keep_daily_hint": "Number of distinct days to keep (newest one per day).",
+      "keep_weekly": "Weekly",
+      "keep_weekly_hint": "Distinct ISO weeks to keep beyond the daily window.",
+      "keep_monthly": "Monthly",
+      "keep_monthly_hint": "Distinct calendar months to keep beyond weekly."
+    },
+    "actions": {
+      "preview": "Preview",
+      "previewing": "Previewing…",
+      "create": "Save policy",
+      "update": "Update policy",
+      "saving": "Saving…",
+      "remove": "Remove",
+      "removing": "Removing…"
+    },
+    "preview": {
+      "summary": "{{kept}} kept, {{drop}} would be dropped (of {{considered}}).",
+      "empty": "No succeeded backups yet — nothing to rotate.",
+      "columns": {
+        "when": "When",
+        "run": "Run",
+        "reason": "Reason"
+      },
+      "reasons": {
+        "kept_daily": "daily",
+        "kept_weekly": "weekly",
+        "kept_monthly": "monthly",
+        "delete": "drop"
+      }
+    },
+    "errors": {
+      "zero_policy": "At least one keep_* field must be greater than 0. To opt out, remove the policy instead.",
+      "generic": "Could not save the retention policy."
+    }
+  },
   "schedule": {
     "title": "Backup schedule",
     "subtitle": "Run an RDB backup on a cron expression. One schedule per instance.",

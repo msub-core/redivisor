@@ -52,4 +52,8 @@ export const qk = {
   schedules: {
     detail: (instanceID: string) => ['schedules', instanceID] as const,
   },
+
+  retention: {
+    detail: (instanceID: string) => ['retention', instanceID] as const,
+  },
 } as const;

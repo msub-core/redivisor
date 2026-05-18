@@ -194,6 +194,46 @@
       }
     }
   },
+  "retention": {
+    "title": "보존 정책",
+    "subtitle": "GFS 방식 로테이션: 최근 N개의 일/주/월 백업을 보관하고 나머지는 백업 성공 후 자동 삭제합니다.",
+    "fields": {
+      "keep_daily": "일별",
+      "keep_daily_hint": "보관할 일자 수 (해당 일의 가장 최신 백업 1개).",
+      "keep_weekly": "주별",
+      "keep_weekly_hint": "일별 보관을 넘긴 백업 중 보관할 ISO 주 수.",
+      "keep_monthly": "월별",
+      "keep_monthly_hint": "주별 보관을 넘긴 백업 중 보관할 월 수."
+    },
+    "actions": {
+      "preview": "미리보기",
+      "previewing": "미리보기 중...",
+      "create": "정책 저장",
+      "update": "정책 수정",
+      "saving": "저장 중...",
+      "remove": "삭제",
+      "removing": "삭제 중..."
+    },
+    "preview": {
+      "summary": "{{kept}}개 유지 · {{drop}}개 삭제 예정 (총 {{considered}}개 중)",
+      "empty": "아직 성공한 백업이 없습니다 — 로테이션 대상이 없습니다.",
+      "columns": {
+        "when": "시각",
+        "run": "백업",
+        "reason": "분류"
+      },
+      "reasons": {
+        "kept_daily": "일별",
+        "kept_weekly": "주별",
+        "kept_monthly": "월별",
+        "delete": "삭제"
+      }
+    },
+    "errors": {
+      "zero_policy": "최소 한 개의 keep_* 값이 0보다 커야 합니다. 로테이션을 사용하지 않으려면 정책 자체를 삭제하세요.",
+      "generic": "보존 정책을 저장할 수 없습니다."
+    }
+  },
   "schedule": {
     "title": "백업 스케줄",
     "subtitle": "cron 표현식으로 RDB 백업을 자동 실행합니다. 인스턴스당 하나의 스케줄.",

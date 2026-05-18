@@ -569,6 +569,125 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /api/v1/instances/{id}/retention:
+    parameters:
+      - $ref: "#/components/parameters/InstanceID"
+    get:
+      tags: [Backups]
+      summary: Fetch the retention policy for an instance.
+      operationId: getRetention
+      responses:
+        "200":
+          description: Current policy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetentionEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Either the instance OR its policy was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      tags: [Backups]
+      summary: Create or replace the retention policy.
+      description: |
+        GFS rotation: keep the most-recent N daily / weekly / monthly
+        backups per instance, drop the rest after each successful
+        backup. Setting every tier to 0 is rejected — to opt out of
+        rotation, DELETE the policy row (the engine treats no row as
+        "keep everything").
+      operationId: putRetention
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertRetentionRequest"
+      responses:
+        "200":
+          description: Policy created or updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetentionEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "415":
+          $ref: "#/components/responses/UnsupportedMedia"
+    delete:
+      tags: [Backups]
+      summary: Remove the retention policy.
+      description: Subsequent backups are kept forever until a new policy is created.
+      operationId: deleteRetention
+      responses:
+        "204":
+          description: Policy removed.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Either the instance OR its policy was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /api/v1/instances/{id}/retention/preview:
+    post:
+      tags: [Backups]
+      summary: Dry-run a policy against the current backup history.
+      description: |
+        Identical to PUT followed by an Apply, except nothing is
+        written or deleted — the response describes exactly which
+        runs would be kept (with their bucket reason) and which would
+        be dropped. The dashboard uses this to render a confirmation
+        view before the operator commits to a new policy.
+      operationId: previewRetention
+      parameters:
+        - $ref: "#/components/parameters/InstanceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertRetentionRequest"
+      responses:
+        "200":
+          description: Preview report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetentionPreviewEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "415":
+          $ref: "#/components/responses/UnsupportedMedia"
+        "502":
+          description: The preview path could not list backup runs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Preview is not wired in this deployment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
   /api/v1/instances/{id}/commandstats:
     get:
       tags: [Instances]
@@ -1307,6 +1426,93 @@ components:
         triggered_by:
           type: string
           default: scheduler
+
+    RetentionPolicy:
+      type: object
+      required: [instance_id, keep_daily, keep_weekly, keep_monthly]
+      properties:
+        id:
+          type: string
+        instance_id:
+          type: string
+          format: uuid
+        keep_daily:
+          type: integer
+          minimum: 0
+        keep_weekly:
+          type: integer
+          minimum: 0
+        keep_monthly:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    RetentionEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/RetentionPolicy"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+
+    UpsertRetentionRequest:
+      type: object
+      description: At least one of the keep_* fields must be present.
+      properties:
+        keep_daily:
+          type: integer
+          minimum: 0
+        keep_weekly:
+          type: integer
+          minimum: 0
+        keep_monthly:
+          type: integer
+          minimum: 0
+
+    RetentionDecision:
+      type: object
+      required: [run_id, created_at, keep, reason]
+      properties:
+        run_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        keep:
+          type: boolean
+        reason:
+          type: string
+          enum: [kept_daily, kept_weekly, kept_monthly, delete]
+
+    RetentionPreview:
+      type: object
+      required: [considered, kept, would_drop, decisions]
+      properties:
+        considered:
+          type: integer
+        kept:
+          type: integer
+        would_drop:
+          type: integer
+        decisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RetentionDecision"
+
+    RetentionPreviewEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/RetentionPreview"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
 
     CommandStat:
       type: object

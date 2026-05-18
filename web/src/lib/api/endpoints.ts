@@ -11,10 +11,13 @@ import type {
   KeyList,
   LoginRequest,
   PingResult,
+  RetentionPolicy,
+  RetentionPreview,
   Schedule,
   SetupStatus,
   SlowLogEntry,
   UpdateInstanceRequest,
+  UpsertRetentionRequest,
   UpsertScheduleRequest,
   VersionInfo,
 } from './types';
@@ -88,6 +91,25 @@ export const api = {
         `/api/v1/instances/${encodeURIComponent(instanceID)}/keys/lookup?${qs.toString()}`,
       );
     },
+  },
+
+  retention: {
+    get: (instanceID: string) =>
+      apiFetch<RetentionPolicy>(`/api/v1/instances/${encodeURIComponent(instanceID)}/retention`),
+    upsert: (instanceID: string, body: UpsertRetentionRequest) =>
+      apiFetch<RetentionPolicy>(`/api/v1/instances/${encodeURIComponent(instanceID)}/retention`, {
+        method: 'PUT',
+        body,
+      }),
+    remove: (instanceID: string) =>
+      apiFetch<void>(`/api/v1/instances/${encodeURIComponent(instanceID)}/retention`, {
+        method: 'DELETE',
+      }),
+    preview: (instanceID: string, body: UpsertRetentionRequest) =>
+      apiFetch<RetentionPreview>(
+        `/api/v1/instances/${encodeURIComponent(instanceID)}/retention/preview`,
+        { method: 'POST', body },
+      ),
   },
 
   schedules: {

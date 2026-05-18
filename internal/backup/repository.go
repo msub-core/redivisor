@@ -227,6 +227,82 @@ func (r *Repository) ListRecent(ctx context.Context, instanceID string, limit in
 	return out, rows.Err()
 }
 
+// SucceededWithKey is the small shape retention.Apply needs from the
+// backups package. We expose it here (rather than letting retention
+// import backup.Run / backup.Artifact directly) so the cross-package
+// surface stays narrow.
+type SucceededWithKey struct {
+	RunID     string
+	CreatedAt time.Time
+	ObjectKey string
+}
+
+// ListSucceededWithKey returns succeeded runs for an instance joined
+// with their first artifact's object_key. Newest first, capped by
+// limit (0 → 2000, enough for ~5 years of daily backups).
+//
+// Runs without an artifact are skipped — they'd be either failed
+// (filtered out by status='succeeded') or a partial-write that the
+// dashboard already surfaces as failed; either way, retention has no
+// blob to rotate.
+func (r *Repository) ListSucceededWithKey(
+	ctx context.Context, instanceID string, limit int,
+) ([]SucceededWithKey, error) {
+	if limit <= 0 {
+		limit = 2000
+	}
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT br.id, br.created_at, ba.object_key
+		   FROM backup_runs br
+		   JOIN backup_artifacts ba ON ba.run_id = br.id
+		  WHERE br.instance_id = ? AND br.status = 'succeeded'
+		  ORDER BY br.created_at DESC
+		  LIMIT ?`, instanceID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("backup: list succeeded: %w", err)
+	}
+	defer rows.Close()
+	out := make([]SucceededWithKey, 0, limit)
+	for rows.Next() {
+		var (
+			row       SucceededWithKey
+			createdAt string
+		)
+		if err := rows.Scan(&row.RunID, &createdAt, &row.ObjectKey); err != nil {
+			return nil, fmt.Errorf("backup: scan succeeded: %w", err)
+		}
+		t, err := time.Parse(time.RFC3339Nano, createdAt)
+		if err != nil {
+			// Fall back to RFC3339 (no nanos) for rows seeded by an
+			// older code path.
+			t, err = time.Parse(time.RFC3339, createdAt)
+			if err != nil {
+				return nil, fmt.Errorf("backup: parse created_at: %w", err)
+			}
+		}
+		row.CreatedAt = t
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
+// DeleteRun removes a run row. Cascading FKs drop its artifacts in
+// the same transaction; callers are responsible for removing the
+// underlying storage object first (so a crash between the two halves
+// leaves an orphan blob rather than an unreachable DB row pointing
+// at a missing blob).
+func (r *Repository) DeleteRun(ctx context.Context, runID string) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM backup_runs WHERE id = ?`, runID)
+	if err != nil {
+		return fmt.Errorf("backup: delete run: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // --- internals ---
 
 func (r *Repository) queryRun(ctx context.Context, where string, args ...any) (*Run, error) {

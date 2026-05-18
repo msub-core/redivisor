@@ -194,6 +194,40 @@ export interface UpsertScheduleRequest {
   triggered_by?: string;
 }
 
+// --- Backup retention -------------------------------------------------
+
+export interface RetentionPolicy {
+  id?: string;
+  instance_id: string;
+  keep_daily: number;
+  keep_weekly: number;
+  keep_monthly: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface UpsertRetentionRequest {
+  keep_daily?: number;
+  keep_weekly?: number;
+  keep_monthly?: number;
+}
+
+export type RetentionReason = 'kept_daily' | 'kept_weekly' | 'kept_monthly' | 'delete';
+
+export interface RetentionDecision {
+  run_id: string;
+  created_at: string;
+  keep: boolean;
+  reason: RetentionReason;
+}
+
+export interface RetentionPreview {
+  considered: number;
+  kept: number;
+  would_drop: number;
+  decisions: RetentionDecision[];
+}
+
 // --- Stats (INFO commandstats + SLOWLOG) -----------------------------
 
 export interface CommandStat {

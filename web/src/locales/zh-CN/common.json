@@ -194,6 +194,46 @@
       }
     }
   },
+  "retention": {
+    "title": "保留策略",
+    "subtitle": "GFS 轮转：保留最近 N 个日/周/月备份，其余在每次成功备份后自动删除。",
+    "fields": {
+      "keep_daily": "每日",
+      "keep_daily_hint": "保留的不同天数（每天保留最新一份）。",
+      "keep_weekly": "每周",
+      "keep_weekly_hint": "在“每日”范围之外另保留的 ISO 周数。",
+      "keep_monthly": "每月",
+      "keep_monthly_hint": "在“每周”范围之外另保留的月份数。"
+    },
+    "actions": {
+      "preview": "预览",
+      "previewing": "预览中……",
+      "create": "保存策略",
+      "update": "更新策略",
+      "saving": "保存中……",
+      "remove": "删除",
+      "removing": "删除中……"
+    },
+    "preview": {
+      "summary": "保留 {{kept}} 份，将删除 {{drop}} 份（共 {{considered}} 份）。",
+      "empty": "尚无成功备份 — 无可轮转内容。",
+      "columns": {
+        "when": "时间",
+        "run": "备份",
+        "reason": "分类"
+      },
+      "reasons": {
+        "kept_daily": "每日",
+        "kept_weekly": "每周",
+        "kept_monthly": "每月",
+        "delete": "删除"
+      }
+    },
+    "errors": {
+      "zero_policy": "至少一个 keep_* 字段必须大于 0。若不想启用轮转，请直接删除策略。",
+      "generic": "保存保留策略失败。"
+    }
+  },
   "schedule": {
     "title": "备份计划",
     "subtitle": "按 cron 表达式自动执行 RDB 备份。每个实例一个计划。",

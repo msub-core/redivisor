@@ -50,8 +50,19 @@ type EngineConfig struct {
 	Runs      *Repository
 	Storage   storage.Storage
 	Connector Connector
+	// RetentionHook, when set, is called after a successful run so
+	// rotation policies can drop stale backups. Failures are logged
+	// by the hook itself — they MUST NOT abort the successful run.
+	RetentionHook RetentionHook
 	// Now defaults to time.Now. Override in tests.
 	Now func() time.Time
+}
+
+// RetentionHook is the minimum slice of retention.Apply the engine
+// needs. Kept here so the backup package doesn't have to import
+// retention (which already imports backup-shaped types).
+type RetentionHook interface {
+	AfterRun(ctx context.Context, instanceID string)
 }
 
 // Engine drives one backup run from end to end.
@@ -121,6 +132,13 @@ func (e *Engine) Run(ctx context.Context, instanceID string, opts RunOptions) (R
 		// failing to mark "failed" is itself a degenerate case.
 		_ = e.cfg.Runs.Fail(context.WithoutCancel(ctx), runID, err.Error())
 		return RunResult{RunID: runID}, err
+	}
+	// Retention runs after the run-row has been committed as
+	// succeeded. We use a detached context so a request-scope cancel
+	// (eg. an HTTP client disconnecting) doesn't half-apply the
+	// rotation — the run itself is already a fait accompli.
+	if e.cfg.RetentionHook != nil {
+		e.cfg.RetentionHook.AfterRun(context.WithoutCancel(ctx), inst.ID)
 	}
 	return res, nil
 }

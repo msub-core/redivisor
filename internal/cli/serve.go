@@ -10,11 +10,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 
 	"github.com/lee101570/redivisor/internal/api"
 	"github.com/lee101570/redivisor/internal/backup"
 	"github.com/lee101570/redivisor/internal/obs"
+	"github.com/lee101570/redivisor/internal/retention"
 	"github.com/lee101570/redivisor/internal/scheduler"
 	"github.com/lee101570/redivisor/internal/server"
 	"github.com/lee101570/redivisor/internal/setup"
@@ -161,10 +163,18 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 		return fmt.Errorf("serve: local storage: %w", err)
 	}
 	backupRuns := backup.NewRepository(store.DB())
+	retentionRepo := retention.NewRepository(store.DB())
+	retentionAdapter := retentionAdapter{
+		runs:     backupRuns,
+		storage:  localStorage,
+		logger:   logger,
+		policies: retentionRepo,
+	}
 	backupEngine, err := backup.NewEngine(backup.EngineConfig{
-		Inventory: repo,
-		Runs:      backupRuns,
-		Storage:   localStorage,
+		Inventory:     repo,
+		Runs:          backupRuns,
+		Storage:       localStorage,
+		RetentionHook: retentionAdapter,
 	})
 	if err != nil {
 		return fmt.Errorf("serve: backup engine: %w", err)
@@ -256,6 +266,7 @@ func runServe(cmd *cobra.Command, o *serveOptions) error {
 		Keys:      api.NewKeysHandler(repo, nil),
 		Stats:     api.NewStatsHandler(repo, nil),
 		Schedules: api.NewSchedulesHandler(repo, scheduleRepo, sched),
+		Retention: api.NewRetentionHandler(repo, retentionRepo, retentionAdapter.preview),
 		WebUI:     webui.Handler(),
 	})
 
@@ -324,6 +335,80 @@ type schedulerRunner struct{ engine *backup.Engine }
 func (s schedulerRunner) Run(ctx context.Context, instanceID string, opts scheduler.RunOptions) (string, error) {
 	res, err := s.engine.Run(ctx, instanceID, backup.RunOptions{TriggeredBy: opts.TriggeredBy})
 	return res.RunID, err
+}
+
+// retentionAdapter is the bridge between backup/storage on one side
+// and the retention package on the other. It satisfies both
+// backup.RetentionHook (for the post-run trigger) and the lister /
+// deleter shapes retention.Apply expects.
+//
+// We register the same struct as both the engine's hook and the API
+// handler's preview closure so reads (preview) and writes (post-run)
+// share one implementation.
+type retentionAdapter struct {
+	runs     *backup.Repository
+	storage  storage.Storage
+	policies *retention.Repository
+	logger   zerolog.Logger
+}
+
+// ListRecent satisfies retention.RunLister.
+func (a retentionAdapter) ListRecent(ctx context.Context, instanceID string, limit int) ([]retention.RunRow, error) {
+	src, err := a.runs.ListSucceededWithKey(ctx, instanceID, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]retention.RunRow, 0, len(src))
+	for _, r := range src {
+		out = append(out, retention.RunRow{
+			ID:        r.RunID,
+			CreatedAt: r.CreatedAt,
+			Status:    "succeeded", // ListSucceededWithKey filters
+			ObjectKey: r.ObjectKey,
+		})
+	}
+	return out, nil
+}
+
+// DeleteRun satisfies retention.RunDeleter.
+func (a retentionAdapter) DeleteRun(ctx context.Context, runID string) error {
+	return a.runs.DeleteRun(ctx, runID)
+}
+
+// DeleteObject satisfies retention.RunDeleter. We swallow ErrNotFound
+// because a rotation can race with a manual cleanup and we'd rather
+// keep going than fail the whole pass.
+func (a retentionAdapter) DeleteObject(ctx context.Context, key string) error {
+	err := a.storage.Delete(ctx, key)
+	if err != nil && errors.Is(err, storage.ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+// AfterRun satisfies backup.RetentionHook. Loads the policy (no row =
+// keep everything), then runs Apply with a fresh detached context.
+func (a retentionAdapter) AfterRun(ctx context.Context, instanceID string) {
+	stored, err := a.policies.GetByInstance(ctx, instanceID)
+	if err != nil {
+		if !errors.Is(err, retention.ErrNotFound) {
+			a.logger.Warn().Err(err).Str("instance_id", instanceID).
+				Msg("retention: failed to load policy")
+		}
+		return
+	}
+	if _, err := retention.Apply(ctx, a.logger, a, a, time.Local,
+		instanceID, stored.Policy); err != nil {
+		a.logger.Warn().Err(err).Str("instance_id", instanceID).
+			Msg("retention: apply failed")
+	}
+}
+
+// preview is the api.RetentionPreview the handler invokes for the
+// dry-run endpoint. Always honours DryRun().
+func (a retentionAdapter) preview(ctx context.Context, instanceID string, policy retention.Policy) (retention.ApplyReport, error) {
+	return retention.Apply(ctx, a.logger, a, a, time.Local,
+		instanceID, policy, retention.DryRun())
 }
 
 // pathPinger turns a directory path into something the readiness

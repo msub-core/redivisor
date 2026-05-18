@@ -21,6 +21,7 @@ type RouterConfig struct {
 	Keys      *KeysHandler
 	Stats     *StatsHandler
 	Schedules *SchedulesHandler
+	Retention *RetentionHandler
 	// WebUI, if set, serves the embedded dashboard for every path not
 	// claimed by the API. Leave nil in API-only deployments.
 	WebUI http.Handler
@@ -93,6 +94,11 @@ func NewRouter(cfg RouterConfig) *chi.Mux {
 				// schedule per instance, gets reloaded into the live
 				// cron after every write.
 				cfg.Schedules.Mount(r)
+			}
+			if cfg.Retention != nil {
+				// /instances/{id}/retention — keep_daily / weekly /
+				// monthly + /preview for the UI dry-run.
+				cfg.Retention.Mount(r)
 			}
 		})
 
