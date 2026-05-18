@@ -11,7 +11,7 @@ export function HomePage() {
   });
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">{t('home.title')}</h1>
         <p className="mt-1 text-sm text-[var(--color-muted-fg)]">{t('home.subtitle')}</p>

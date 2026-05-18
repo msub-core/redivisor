@@ -166,7 +166,7 @@ export function SetupWizard() {
       <div className="flex min-h-full flex-col">
         <WizardHeader />
 
-        <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-7 px-6 py-12">
+        <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-7 px-6 py-12">
           {done ? (
             <DonePanel onSkip={() => navigate('/login', { replace: true })} />
           ) : (
