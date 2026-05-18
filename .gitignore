@@ -45,3 +45,5 @@ Thumbs.db
 
 # scripts/dev.sh creates a local sandbox here (master key + sqlite + backups).
 /.dev/
+
+.playwright-mcp/
