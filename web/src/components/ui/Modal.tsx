@@ -53,15 +53,15 @@ export function Modal({
       className="m-auto bg-transparent p-0 text-[var(--color-app-fg)] backdrop:bg-black/50 backdrop:backdrop-blur-sm"
     >
       <div className="w-[min(36rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-surface)] shadow-2xl">
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--color-border)] px-5 py-3.5">
-          <h2 className="text-sm font-semibold tracking-tight text-[var(--color-app-fg)]">
+        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-3">
+          <h2 className="text-lg font-semibold tracking-tight text-[var(--color-app-fg)]">
             {title}
           </h2>
           <IconButton onClick={onClose} aria-label="Close" size="sm">
             <X size={14} aria-hidden="true" />
           </IconButton>
         </div>
-        <div className="px-5 py-4 text-sm">{children}</div>
+        <div className="px-6 pt-1 pb-6 text-sm">{children}</div>
       </div>
     </dialog>,
     document.body,

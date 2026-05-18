@@ -55,6 +55,8 @@ export const api = {
       apiFetch<PingResult>(`/api/v1/instances/${encodeURIComponent(id)}/ping`, {
         method: 'POST',
       }),
+    preflight: (body: { addr: string; db?: number; username?: string; password?: string }) =>
+      apiFetch<PingResult>('/api/v1/instances/preflight', { method: 'POST', body }),
   },
 
   stats: {

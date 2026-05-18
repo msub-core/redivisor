@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -11,6 +12,37 @@ import (
 	"github.com/lee101570/redivisor/internal/inventory"
 	"github.com/lee101570/redivisor/internal/redisx"
 )
+
+// pingProbeTimeout caps a single preflight / ping attempt. 15s is
+// deliberately generous: an operator may be testing against a remote
+// instance the first time, and the previous 5s wasn't enough to
+// finish dial + AUTH + INFO over the public internet.
+const pingProbeTimeout = 15 * time.Second
+
+// classifyPingErr maps a raw go-redis / context error from a ping or
+// auth-time read into a structured (code, message) pair the dashboard
+// can localize. Falls back to ping_failed when the cause is unknown.
+func classifyPingErr(err error) (code string, message string) {
+	if err == nil {
+		return "", ""
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "deadline_exceeded",
+			"no response within timeout — check network reachability, TLS requirement, or credentials"
+	}
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "NOAUTH"):
+		return "auth_required", msg
+	case strings.Contains(msg, "WRONGPASS"), strings.Contains(msg, "invalid password"):
+		return "auth_failed", msg
+	case strings.Contains(msg, "i/o timeout"), strings.Contains(msg, "context deadline"):
+		return "deadline_exceeded",
+			"the Redis server did not respond in time — possibly unreachable, blocked by a firewall, or requiring TLS"
+	default:
+		return "ping_failed", msg
+	}
+}
 
 // Connector dials a Redis instance for the ping endpoint. Production
 // wraps redisx.Connect; tests inject a fake. It mirrors backup.Connector
@@ -55,6 +87,7 @@ func (h *InstancesHandler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Get("/", h.list)
 	r.Post("/", h.create)
+	r.Post("/preflight", h.preflight)
 	r.Get("/{id}", h.get)
 	r.Put("/{id}", h.update)
 	r.Delete("/{id}", h.delete)
@@ -331,6 +364,67 @@ func (h *InstancesHandler) delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// preflight tests a candidate connection *without* persisting anything.
+// The create dialog calls it so an operator can confirm a Redis address
+// and credentials work before clicking "Add". The handler builds a
+// transient inventory.Instance + Credentials in memory and hands them
+// to the same Connector used by /ping — no repository write.
+func (h *InstancesHandler) preflight(w http.ResponseWriter, r *http.Request) {
+	var req preflightRequest
+	if err := DecodeJSON(r, &req); err != nil {
+		writeDecodeError(w, r, err)
+		return
+	}
+	if req.Addr == "" {
+		WriteError(w, r, http.StatusBadRequest, "invalid_addr", "addr is required")
+		return
+	}
+
+	inst := inventory.Instance{
+		Topology: inventory.TopologyStandalone,
+		Config:   inventory.StandaloneConfig{Addr: req.Addr, DB: req.DB},
+	}
+	creds := inventory.Credentials{Username: req.Username, Password: req.Password}
+
+	ctx, cancel := context.WithTimeout(r.Context(), pingProbeTimeout)
+	defer cancel()
+
+	client, err := h.connector.Connect(ctx, inst, creds)
+	if err != nil {
+		WriteError(w, r, http.StatusBadGateway, "connect_failed", err.Error())
+		return
+	}
+	defer client.Close()
+
+	reply, err := client.Ping(ctx)
+	if err != nil {
+		code, msg := classifyPingErr(err)
+		WriteError(w, r, http.StatusBadGateway, code, msg)
+		return
+	}
+	info, err := client.Info(ctx)
+	if err != nil {
+		code, msg := classifyPingErr(err)
+		if code == "ping_failed" {
+			code = "info_failed"
+		}
+		WriteError(w, r, http.StatusBadGateway, code, msg)
+		return
+	}
+
+	WriteJSON(w, r, http.StatusOK, pingResponse{
+		Ping: reply,
+		Info: summarizeInfo(info),
+	})
+}
+
+type preflightRequest struct {
+	Addr     string `json:"addr"`
+	DB       int    `json:"db"`
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
 func (h *InstancesHandler) ping(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	inst, creds, err := h.repo.GetByID(r.Context(), id)
@@ -343,7 +437,7 @@ func (h *InstancesHandler) ping(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), pingProbeTimeout)
 	defer cancel()
 
 	client, err := h.connector.Connect(ctx, *inst, *creds)
@@ -355,12 +449,17 @@ func (h *InstancesHandler) ping(w http.ResponseWriter, r *http.Request) {
 
 	reply, err := client.Ping(ctx)
 	if err != nil {
-		WriteError(w, r, http.StatusBadGateway, "ping_failed", err.Error())
+		code, msg := classifyPingErr(err)
+		WriteError(w, r, http.StatusBadGateway, code, msg)
 		return
 	}
 	info, err := client.Info(ctx)
 	if err != nil {
-		WriteError(w, r, http.StatusBadGateway, "info_failed", err.Error())
+		code, msg := classifyPingErr(err)
+		if code == "ping_failed" {
+			code = "info_failed"
+		}
+		WriteError(w, r, http.StatusBadGateway, code, msg)
 		return
 	}
 

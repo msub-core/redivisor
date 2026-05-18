@@ -218,6 +218,33 @@
         "validation_failed": "Please review the form fields.",
         "create_failed": "Could not register the instance.",
         "generic": "The request failed."
+      },
+      "preflight": {
+        "title": "Test connection",
+        "subtitle": "Try the address and credentials below against the Redis server before saving.",
+        "action": "Test connection",
+        "running": "Testing…",
+        "ok": "Connection OK",
+        "errors": {
+          "addr_required": "Enter an address to test.",
+          "connect_failed": "Could not connect to Redis at this address.",
+          "ping_failed": "Redis did not respond to PING — check the auth credentials.",
+          "info_failed": "Connected, but INFO failed.",
+          "generic": "Connection test failed.",
+          "deadline_exceeded": "No response within 15s — server unreachable, blocked by a firewall, or TLS is required.",
+          "auth_required": "The server requires authentication. Provide username/password.",
+          "auth_failed": "Authentication rejected — wrong username or password."
+        },
+        "fields": {
+          "redis_version": "Redis version",
+          "redis_mode": "Mode",
+          "role": "Role"
+        }
+      },
+      "sections": {
+        "connection": "Connection",
+        "auth": "Authentication",
+        "metadata": "Metadata"
       }
     },
     "edit": {
@@ -245,6 +272,10 @@
       "standalone": "Standalone",
       "sentinel": "Sentinel",
       "cluster": "Cluster"
+    },
+    "search": {
+      "placeholder": "Search by name, address, or tag…",
+      "empty": "No instances match \"{{query}}\"."
     }
   },
   "retention": {

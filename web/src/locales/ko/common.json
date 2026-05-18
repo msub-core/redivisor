@@ -218,6 +218,33 @@
         "validation_failed": "입력 값을 다시 확인해주세요.",
         "create_failed": "인스턴스를 등록할 수 없습니다.",
         "generic": "요청을 처리할 수 없습니다."
+      },
+      "preflight": {
+        "title": "연결 테스트",
+        "subtitle": "저장하기 전에 위 주소와 인증 정보로 Redis에 연결을 시도합니다.",
+        "action": "연결 테스트",
+        "running": "테스트 중...",
+        "ok": "연결 성공",
+        "errors": {
+          "addr_required": "주소를 입력한 뒤 테스트하세요.",
+          "connect_failed": "해당 주소의 Redis에 연결할 수 없습니다.",
+          "ping_failed": "PING 응답이 없습니다 - 인증 정보를 확인하세요.",
+          "info_failed": "연결은 됐지만 INFO 응답을 받지 못했습니다.",
+          "generic": "연결 테스트에 실패했습니다.",
+          "deadline_exceeded": "15초 안에 응답이 없습니다 — 서버에 접근할 수 없거나 방화벽/TLS 문제일 수 있습니다.",
+          "auth_required": "서버가 인증을 요구합니다. 사용자명/비밀번호를 입력하세요.",
+          "auth_failed": "인증이 거부되었습니다 — 사용자명 또는 비밀번호를 확인하세요."
+        },
+        "fields": {
+          "redis_version": "Redis 버전",
+          "redis_mode": "모드",
+          "role": "역할"
+        }
+      },
+      "sections": {
+        "connection": "연결",
+        "auth": "인증",
+        "metadata": "메타데이터"
       }
     },
     "edit": {
@@ -245,6 +272,10 @@
       "standalone": "스탠드얼론",
       "sentinel": "센티넬",
       "cluster": "클러스터"
+    },
+    "search": {
+      "placeholder": "이름, 주소, 태그로 검색...",
+      "empty": "\"{{query}}\"와 일치하는 인스턴스가 없습니다."
     }
   },
   "retention": {

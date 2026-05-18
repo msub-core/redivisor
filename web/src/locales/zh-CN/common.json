@@ -218,6 +218,33 @@
         "validation_failed": "请检查表单内容。",
         "create_failed": "无法注册实例。",
         "generic": "请求失败。"
+      },
+      "preflight": {
+        "title": "连接测试",
+        "subtitle": "保存前先用下面的地址和凭据连接 Redis 试试。",
+        "action": "测试连接",
+        "running": "测试中…",
+        "ok": "连接成功",
+        "errors": {
+          "addr_required": "请先输入地址再测试。",
+          "connect_failed": "无法连接到该地址的 Redis。",
+          "ping_failed": "PING 无响应 — 请检查凭据。",
+          "info_failed": "已连接,但 INFO 请求失败。",
+          "generic": "连接测试失败。",
+          "deadline_exceeded": "15 秒内未收到响应 — 服务器不可达,可能被防火墙阻止或需要 TLS。",
+          "auth_required": "服务器要求认证,请输入用户名/密码。",
+          "auth_failed": "认证被拒绝 — 请检查用户名或密码。"
+        },
+        "fields": {
+          "redis_version": "Redis 版本",
+          "redis_mode": "模式",
+          "role": "角色"
+        }
+      },
+      "sections": {
+        "connection": "连接",
+        "auth": "认证",
+        "metadata": "元数据"
       }
     },
     "edit": {
@@ -245,6 +272,10 @@
       "standalone": "单机",
       "sentinel": "哨兵",
       "cluster": "集群"
+    },
+    "search": {
+      "placeholder": "按名称、地址或标签搜索…",
+      "empty": "没有与 \"{{query}}\" 匹配的实例。"
     }
   },
   "retention": {
